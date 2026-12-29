@@ -15,11 +15,11 @@ static class Theme
     static Font Face(string name,int size) { return new Font(name,size,FontStyle.Regular,GraphicsUnit.Pixel); }
     static Font Display(int size)
     {
-        return new Font("Bahnschrift",size,FontStyle.Bold,GraphicsUnit.Pixel);
+        return new Font("Comic Sans MS",size,FontStyle.Bold,GraphicsUnit.Pixel);
     }
-    public static Font Regular = Face("Bahnschrift",14), Bold = Display(14),
-        Small = Face("Bahnschrift",13), Heading = Display(13), Title = Display(19),
-        Mono = Face("Cascadia Mono",12), Icon = Face("Segoe MDL2 Assets",13);
+    public static Font Regular = Face("Comic Sans MS",13), Bold = Display(13),
+        Small = Face("Comic Sans MS",12), Heading = Display(12), Title = Display(17),
+        Numeric = Face("Comic Sans MS",12), Icon = Face("Segoe MDL2 Assets",13);
     public static readonly string[] Names = { "Left click", "Right click", "Middle click", "Double click", "Hold left", "Move cursor", "Drag", "Keyboard" };
     public static string Seconds(int ms) { return (ms/1000.0).ToString("0.###")+" s"; }
     public static void Fill(Graphics g, Color color, int x, int y, int w, int h)
@@ -99,7 +99,7 @@ class Command : Button
         if(Hint.Length>0)
         {
             Theme.Fill(g,Theme.Teal,Width-41,y+5,1,14);
-            Theme.Label(g,Hint,Theme.Mono,ink,Width-40,y,39,true);
+            Theme.Label(g,Hint,Theme.Numeric,ink,Width-40,y,39,true);
         }
     }
 }
@@ -372,12 +372,12 @@ class EventTable : Control
             Theme.Fill(g,Theme.Line,0,y+RowHeight-1,Width,1);
             Color tint=host.ColorOf(m);
             Theme.Fill(g,tint,16,y+9,3,12);
-            Theme.Label(g,(m.Time/1000.0).ToString("0.000")+" s",Theme.Mono,Theme.Text,30,y+3,columns[1]-34);
+            Theme.Label(g,(m.Time/1000.0).ToString("0.000")+" s",Theme.Numeric,Theme.Text,30,y+3,columns[1]-34);
             Theme.Label(g,Theme.Names[(int)m.Kind],Theme.Regular,Theme.Text,columns[1],y+3,columns[2]-columns[1]);
             string target=m.Kind==ActionType.Keyboard ? m.Key.ToString() : m.Follow ? "Cursor" : m.X+", "+m.Y;
             if(m.Kind==ActionType.Drag) target+=" → "+m.EndX+", "+m.EndY;
-            Theme.Label(g,target,Theme.Mono,Theme.Muted,columns[2],y+3,columns[3]-columns[2]-6);
-            Theme.Label(g,m.Length==0 ? "—" : m.Length+" ms",Theme.Mono,Theme.Muted,columns[3],y+3,columns[4]-columns[3]);
+            Theme.Label(g,target,Theme.Numeric,Theme.Muted,columns[2],y+3,columns[3]-columns[2]-6);
+            Theme.Label(g,m.Length==0 ? "—" : m.Length+" ms",Theme.Numeric,Theme.Muted,columns[3],y+3,columns[4]-columns[3]);
         }
     }
     void SelectItem(int i)

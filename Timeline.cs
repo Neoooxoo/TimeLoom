@@ -97,12 +97,12 @@ class Timeline : Control
         int firstTick=(int)(horizontal.Value*1000.0/ScaleX/minor);
         Theme.Fill(g,Theme.Panel,0,0,Width,TopPad);
         Theme.Label(g,"Cycle",Theme.Small,Theme.Muted,16,5,90);
-        Theme.Label(g,Host.Data.Rows.Count.ToString(),Theme.Mono,Theme.Quiet,LeftPad-39,5,36,true);
+        Theme.Label(g,Host.Data.Rows.Count.ToString(),Theme.Numeric,Theme.Quiet,LeftPad-39,5,36,true);
         g.SetClip(new Rectangle(LeftPad-1,0,Math.Max(1,Width-LeftPad),Height));
         for(int i=first;i<=last;i++)
         {
             int x=X(i*gap);
-            Theme.Label(g,(i*gap/1000.0).ToString("0.##")+"s",Theme.Mono,Theme.Muted,x+4,1,65);
+            Theme.Label(g,(i*gap/1000.0).ToString("0.##")+"s",Theme.Numeric,Theme.Muted,x+4,1,65);
             Theme.Fill(g,Theme.Quiet,x,24,1,10);
         }
         for(int tick=firstTick;X(tick*minor)<Width;tick++)
@@ -178,7 +178,7 @@ class Timeline : Control
             int pos=Math.Max(LeftPad,Math.Min(Width-96,x-40));
             Theme.Fill(g,Color.FromArgb(155,Theme.Mint),x,TopPad,1,Math.Min(Height,addY)-TopPad);
             Theme.Box(g,Theme.Active,Theme.Teal,pos,3,80,26);
-            Theme.Label(g,Theme.Seconds(stamp),Theme.Mono,Theme.Mint,pos,4,80,true);
+            Theme.Label(g,Theme.Seconds(stamp),Theme.Numeric,Theme.Mint,pos,4,80,true);
         }
     }
 

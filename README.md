@@ -12,7 +12,7 @@ A portable Windows x64 mouse and keyboard timeline editor. Run `build.cmd` with 
 
 The compact display shows row progress, elapsed time and completed loops. Switching applications pauses playback and releases active holds. Continuing uses the newly selected application. Saved points are absolute desktop coordinates. Timing depends on Windows scheduling.
 
-For one repeating click, place it at 0 ms and set the cycle length to the desired interval. The **?** button at the bottom right opens the guide.
+For one repeating click, place it at 0 ms and set the cycle length to the desired interval. The **?** button at the bottom right starts a guided tour over the editor. Use **Back** and **Next** or the arrow keys to navigate, and **Esc** to exit.
 
 ## Profiles
 

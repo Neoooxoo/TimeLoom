@@ -135,7 +135,7 @@ partial class Editor
         }
         if (msg.Msg==0x312 && msg.WParam.ToInt32()==1)
         {
-            if (running || (Enabled && !picking && !switching)) Toggle();
+            if (running || (Enabled && !Busy && !switching)) Toggle();
             return;
         }
         base.WndProc(ref msg);

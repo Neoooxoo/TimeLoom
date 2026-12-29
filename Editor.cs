@@ -13,7 +13,7 @@ partial class Editor : Form
     public Cycle Row;
     public Marker Selected;
     public Player Runner;
-    public bool Busy { get { return running || picking; } }
+    public bool Busy { get { return running || picking || touring; } }
     bool picking, dirty, binding;
     Timeline timeline;
     Panel canvas, panel;
@@ -22,7 +22,9 @@ partial class Editor : Form
     Amount loops;
     CheckBox showAll;
     Label footer,header,summary,keyStatus;
-    Command start;
+    Command start, shortcuts, newProfile;
+    Label snapLabel, mode;
+    bool touring;
     EventTable table;
     readonly ToolTip tips=new ToolTip();
     readonly Dictionary<Point,Color> colors=new Dictionary<Point,Color>();
@@ -79,7 +81,7 @@ partial class Editor : Form
         var frame=new Well();
         Place(parent,frame,x,y,w,30);
         var n=new Amount { Minimum=min, Maximum=max, Value=value, BackColor=Theme.Field, MaxLength=8,
-            ForeColor=Theme.Text, Font=Theme.Mono, AccessibleName=name, BorderStyle=BorderStyle.None };
+            ForeColor=Theme.Text, Font=Theme.Numeric, AccessibleName=name, BorderStyle=BorderStyle.None };
         n.ValueChanged+=(s,e)=>update(n.Value);
         Place(frame,n,9,7,w-38,20);
         for(int i=0;i<2;i++)
@@ -147,8 +149,10 @@ partial class Editor : Form
         open.AccessibleName="Open saved profile";
         tips.SetToolTip(open,"Open saved profile");
         Btn(top,"Save",366,12,76,SaveProfile,false,"\uE74E").Subtle=true;
-        Btn(top,"New",444,12,72,NewProfile,false,"\uE8A5").Subtle=true;
-        PinRight(top,Btn(top,"Shortcuts",0,12,108,Shortcuts,false,"\uE765"),162);
+        newProfile=Btn(top,"New",444,12,72,NewProfile,false,"\uE8A5");
+        newProfile.Subtle=true;
+        shortcuts=Btn(top,"Shortcuts",0,12,116,Shortcuts,false,"\uE765");
+        PinRight(top,shortcuts,162);
         start=Btn(top,"Start",0,11,132,Toggle,true,"\uE768");
         start.Height=32;
         PinRight(top,start,15);
@@ -160,11 +164,11 @@ partial class Editor : Form
         keyStatus.Font=Theme.Small;
         keyStatus.TextAlign=ContentAlignment.MiddleRight;
         PinRight(bottom,keyStatus,48);
-        var help=Btn(bottom,"?",0,2,24,ShowGuide);
+        var help=Btn(bottom,"?",0,2,28,ShowGuide);
         help.Height=24;
         help.Font=Theme.Bold;
         help.AccessibleName="TimeLoop help";
-        tips.SetToolTip(help,"TimeLoop help");
+        tips.SetToolTip(help,"Take a tour of the editor");
         PinRight(bottom,help,9);
         panel=new Panel { Dock=DockStyle.Right, Width=284, BackColor=Theme.Panel, AutoScroll=true };
         panel.Paint+=(s,e)=>Theme.Fill(e.Graphics,Theme.Line,0,0,1,panel.Height);
@@ -175,13 +179,13 @@ partial class Editor : Form
         title.ForeColor=Theme.Muted;
         Btn(bar,"Action",100,9,83,()=>Add(NextStamp()),false,"\uE710");
         showAll=Check(bar,"Show targets",207,9,143,false,v=>Preview(null));
-        var snapLabel=Caption(bar,"Snap (ms)",0,11,72);
+        snapLabel=Caption(bar,"Snap (ms)",0,11,72);
         PinRight(bar,snapLabel,219);
         var interval=new Well();
         Place(bar,interval,0,9,119,30);
         PinRight(bar,interval,99);
         snap=new Amount { Minimum=1, Maximum=MaxInterval, Value=Data.Snap, MaxLength=5,
-            Font=Theme.Mono, ForeColor=Theme.Text, BackColor=Theme.Field,
+            Font=Theme.Numeric, ForeColor=Theme.Text, BackColor=Theme.Field,
             BorderStyle=BorderStyle.None, AccessibleName="Snap interval in milliseconds" };
         Place(interval,snap,10,7,70,20);
         snap.ValueChanged+=(s,e)=>{
@@ -213,8 +217,8 @@ partial class Editor : Form
         playLabel.Font=Theme.Heading;
         playLabel.ForeColor=Theme.Muted;
         summary=Caption(transport,"",116,12,480);
-        summary.Font=Theme.Mono;
-        var mode=Caption(transport,"Full loops",0,12,81);
+        summary.Font=Theme.Numeric;
+        mode=Caption(transport,"Full loops",0,12,81);
         PinRight(transport,mode,173);
         loops=Number(transport,0,10,106,0,1000000,0,v=>{ if(!binding) { Data.Loops=v; Mark(); } },"Full loops");
         PinRight(transport,loops.Parent,62);
@@ -332,7 +336,7 @@ partial class Editor : Form
         stamp.Step=Data.Snap;
         if(hasDuration)
         {
-            Caption(panel,"Duration (ms)",16,144,87);
+            Caption(panel,"Duration (ms)",16,144,87).Font=Theme.Small;
             var duration=Number(panel,104,142,164,1,3600000-m.Time-1,m.Duration,v=>{
                 m.Duration=v;
                 Row.Length=Math.Max(Row.Length,Row.MinimumLength());
@@ -371,7 +375,7 @@ partial class Editor : Form
         Caption(panel,end ? "End" : marker.Kind==ActionType.Drag ? "Start" : "Position",16,y+2,86);
         var p=end ? new Point(marker.EndX,marker.EndY) : new Point(marker.X,marker.Y);
         var pick=Btn(panel,p.X+", "+p.Y,104,y,164,()=>Pick(marker,end),false,"\uE81D");
-        pick.Font=Theme.Mono;
+        pick.Font=Theme.Numeric;
         pick.AccessibleName=end ? "Pick end" : "Pick position";
     }
     ContextMenuStrip MenuFor()
@@ -529,51 +533,41 @@ partial class Editor : Form
 
     void ShowGuide()
     {
+        if(Busy) return;
+        touring=true;
         preview.Hide();
-        string startKey=registered ? toggle.ToString() : "Start";
-        using(var guide=new Form {
-            Text="TimeLoop help", Icon=Icon, BackColor=Theme.Panel, ForeColor=Theme.Text,
-            Font=Theme.Regular, StartPosition=FormStartPosition.CenterParent,
-            MinimizeBox=false, MaximizeBox=false, FormBorderStyle=FormBorderStyle.FixedDialog,
-            ClientSize=new Size(552,526), ShowInTaskbar=false })
+        try
         {
-            var body=new Panel { Dock=DockStyle.Fill, AutoScroll=true };
-            var bottom=new Panel { Dock=DockStyle.Bottom, Height=50, BackColor=Theme.Bg };
-            guide.Controls.AddRange(new Control[]{body,bottom});
-            var close=Btn(bottom,"Close",440,10,94,guide.Close);
-            guide.CancelButton=close;
-            var title=Caption(body,"TimeLoop",20,12,475,true);
-            title.Font=Theme.Title;
-            int y=54;
-            Action<string,string> section=(label,text)=>{
-                var heading=Caption(body,label,20,y,496,true);
-                heading.ForeColor=Theme.Mint;
-                y+=27;
-                var copy=Caption(body,text,20,y,492);
-                copy.TextAlign=ContentAlignment.TopLeft;
-                copy.AutoEllipsis=false;
-                copy.Height=TextRenderer.MeasureText(text,copy.Font,new Size(copy.Width-6,2000),
-                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height+6;
-                y+=copy.Height+10;
-            };
-            section("Create a click",
-                "Double-click an empty track at the time you want. Click a screen position to capture it, or press Esc to cancel. Hover over a marker to see its target. Matching colors indicate the same position.");
-            section("Set the interval",
-                "Type a number in Snap (ms) and press Enter, or choose a preset. The default is 200 ms (0.2 s). Snap controls the grid and spacing for + Action. Existing timestamps stay in place. Hold Shift while dragging for free placement. Use Ctrl + wheel to zoom.");
-            section("Repeat one click",
-                "Place a single click at 0 ms. Select the cycle name, set Length (ms) to the interval you want and set Full loops to 0. For example, 50 ms requests 20 clicks per second. Actual timing depends on Windows and the target app.");
-            section("Edit an action",
-                "Select a marker or its entry in Actions. Change the type, time or duration on the right. Follow cursor uses the live pointer. For a drag, pick both endpoints. For keyboard input, choose a key and its hold duration.");
-            section("Sequence cycles",
-                "Use Add cycle to create a row. Drag row labels to reorder them and drag the end of a track to resize it. Repeats runs that row multiple times. Full loops counts passes through all enabled rows. Set it to 1 for a test run.");
-            section("Run and stop",
-                "Press "+startKey+" and focus the target app during the three-second countdown. "+(registered ? "Press "+toggle+" again to stop, or use "+emergency+" for an emergency stop." : "Use "+emergency+" to stop.")+" Switching apps pauses playback. Use Shortcuts to change the keys.");
-            section("Save a profile",
-                "Enter a profile name beside Save and press Ctrl+S. Use the arrow beside the name to open a saved profile. New starts a blank timeline.");
-            body.AutoScrollMinSize=new Size(0,y+6);
-            guide.ShowDialog(this);
+            using(var guide=new EditorTour(this))
+            {
+                guide.Add(timeline, new Rectangle(Timeline.LeftPad,0,timeline.Width-Timeline.LeftPad,
+                    Timeline.TopPad+Timeline.HeightPerRow), "Place a click",
+                    "Double-click an empty track at the time you want. The editor hides so you can click a target on your screen. Press Esc to cancel.");
+                guide.Add(snapLabel,snap.Parent,"Set the grid",
+                    "Type an interval in milliseconds and press Enter. The default is 200 ms. Drag a marker to snap it to the grid, or hold Shift to move freely. Ctrl + wheel zooms in and out.");
+                guide.Add(showAll,showAll,"Check positions",
+                    "Hover over a marker to see a ring around its saved position. Markers at the same spot share a color. Turn on Show targets to see all saved positions at once.");
+                guide.Add(table,table,"Select an action",
+                    "Click a row here to select its marker, even when several markers overlap. Use the up and down arrows to move through actions in time order.");
+                guide.Add(panel,new Rectangle(0,0,panel.Width,Math.Min(385,panel.Height)),"Edit the selection",
+                    "Select a marker to change its type, time or duration here. Follow cursor clicks wherever the pointer is during playback. For a drag, pick both endpoints. For a key press, choose a key and hold duration.");
+                guide.Add(timeline,new Rectangle(0,0,Timeline.LeftPad,timeline.Height),"Arrange cycles",
+                    "Click a cycle name to edit its length and repeat count. Add cycle creates a new row. Drag names to reorder rows. Enabled rows play from top to bottom.");
+                guide.Add(mode,loops.Parent,"Repeat a sequence",
+                    "Full loops counts complete passes. Set it to 1 for a test or 0 to repeat forever. For one click every 50 ms, place it at 0 ms and set the cycle length to 50 ms. Actual timing depends on Windows.");
+                guide.Add(profiles.Parent,newProfile,"Save your setup",
+                    "Name your profile and click Save or press Ctrl+S. Use the arrow beside the name to open a saved profile. New starts a blank timeline.");
+                guide.Add(shortcuts,start,"Start and stop",
+                    (registered ? "Press "+toggle+" to start or stop." : "Click Start or set a key in Shortcuts.")+
+                    " Focus the target app during the three-second countdown. Switching apps pauses playback. Press "+emergency+" for an emergency stop.");
+                guide.Run();
+            }
         }
-        Preview(null);
+        finally
+        {
+            touring=false;
+            Preview(null);
+        }
     }
 
     void OpenMenu()
