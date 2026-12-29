@@ -75,6 +75,8 @@ static class Native
     struct Input
     {
         [FieldOffset(0)] public uint Type;
+        [FieldOffset(8)] public int X;
+        [FieldOffset(12)] public int Y;
         [FieldOffset(8)] public ushort Key;
         [FieldOffset(12)] public uint KeyFlags;
         [FieldOffset(20)] public uint MouseFlags;
@@ -95,14 +97,29 @@ static class Native
 
     public static void Move(Point p)
     {
-        if (!Screen.AllScreens.Any(s => s.Bounds.Contains(p)) || !SetCursorPos(p.X, p.Y))
+        if (!Screen.AllScreens.Any(s => s.Bounds.Contains(p)) || !SetCursorPos(p.X, p.Y) || Cursor.Position != p)
             throw new InvalidOperationException("Target outside the available screens. Pick the position again.");
     }
 
-    public static void Click(ActionType type)
+    static Input MoveTo(Point point)
+    {
+        if(!Screen.AllScreens.Any(s=>s.Bounds.Contains(point)))
+            throw new InvalidOperationException("The selected point is outside the desktop.");
+        Rectangle bounds=SystemInformation.VirtualScreen;
+        return new Input {
+            MouseFlags=0xC001, // Absolute motion across the virtual desktop.
+            X=(int)(((long)(point.X-bounds.X)*65536+32768)/bounds.Width),
+            Y=(int)(((long)(point.Y-bounds.Y)*65536+32768)/bounds.Height)
+        };
+    }
+
+    public static void Click(ActionType type,Point? point)
     {
         uint down = type == ActionType.Middle ? 32u : type == ActionType.Right ? 8u : 2u;
-        Send(new Input { MouseFlags = down }, new Input { MouseFlags = down * 2 });
+        var press=new Input { MouseFlags=down };
+        var release=new Input { MouseFlags=down*2 };
+        if(point.HasValue) Send(MoveTo(point.Value),press,release);
+        else Send(press,release);
     }
 
     public static void Press(Keys key, bool down)
@@ -144,6 +161,8 @@ class Player
             {
                 if (m.Kind == ActionType.Keyboard)
                 {
+                    if ((int)m.Key < 8 || (int)m.Key > 254 || !Enum.IsDefined(typeof(Keys),m.Key))
+                        throw new InvalidOperationException(r.Name + " has an invalid key.");
                     if (keyFree.ContainsKey(m.Key) && keyFree[m.Key] > m.Time)
                         throw new InvalidOperationException(r.Name + " has overlapping holds for " + m.Key);
                     keyFree[m.Key] = m.Time + m.Length;
@@ -166,11 +185,12 @@ class Player
         else
         {
             var point = m.Follow ? Cursor.Position : new Point(m.X, m.Y);
-            if (!m.Follow) Native.Move(point);
+            if (!m.Follow && (m.Kind==ActionType.Move || m.Kind==ActionType.Drag || m.Kind==ActionType.Hold))
+                Native.Move(point);
             if (m.Kind == ActionType.Move) return;
             if (m.Kind == ActionType.Hold || m.Kind == ActionType.Drag)
                 Native.Press(Keys.None, true);
-            else Native.Click(m.Kind);
+            else Native.Click(m.Kind,m.Follow ? (Point?)null : point);
             if (m.Length > 0) origins[m] = point;
         }
         if (m.Length > 0) active.Add(m);
@@ -191,8 +211,7 @@ class Player
             if (elapsed < m.Length) continue;
             if (m.Kind == ActionType.Double)
             {
-                Native.Move(origins[m]);
-                Native.Click(ActionType.Left);
+                Native.Click(ActionType.Left,origins[m]);
             }
             else Native.Press(m.Kind == ActionType.Keyboard ? m.Key : Keys.None, false);
             active.RemoveAt(i);
@@ -216,6 +235,7 @@ class Player
     public bool Tick(long time, uint target)
     {
         Position = (int)Math.Min(Row.Length, time - rowStart);
+        if (Native.ForegroundProcess() != target) return true;
         UpdateHolds(Position);
         while (next < Row.Events.Count && Row.Events[next].Time <= Position)
         {
@@ -224,6 +244,7 @@ class Player
             UpdateHolds(Position);
         }
         if (Position < Row.Length) return true;
+        int finishedLength = Row.Length;
         if (++repeat >= Row.Repeat)
         {
             repeat = 0;
@@ -235,7 +256,7 @@ class Player
             }
         }
         next = Position = 0;
-        rowStart = time;
+        rowStart = Math.Max(rowStart + finishedLength, time - 40);
         return true;
     }
 }

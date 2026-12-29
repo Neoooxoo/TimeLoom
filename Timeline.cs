@@ -5,209 +5,261 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Windows.Forms;
 
-static class Theme
-{
-    public static Color Bg = Hex("232A30"), Panel = Hex("2B343C"), Field = Hex("1C252B"),
-        Line = Hex("424B53"), Mint = Hex("61ED68"), Text = Hex("EEF3F1"), Muted = Hex("B3C1BF"),
-        Teal = Hex("68A18F");
-    static Color Hex(string hex) { return ColorTranslator.FromHtml("#" + hex); }
-    public static Font Regular = new Font("Segoe UI", 13, FontStyle.Regular, GraphicsUnit.Pixel);
-    public static Font Bold = new Font("Segoe UI", 13, FontStyle.Bold, GraphicsUnit.Pixel);
-    public static Font Small = new Font("Segoe UI", 11, FontStyle.Regular, GraphicsUnit.Pixel);
-    public static Font Title = new Font("Segoe UI", 22, FontStyle.Bold, GraphicsUnit.Pixel);
-    public static void Fill(Graphics g, Color color, int x, int y, int w, int h)
-    {
-        using (var b = new SolidBrush(color)) g.FillRectangle(b, x, y, w, h);
-    }
-    public static void Label(Graphics g, string text, Font font, Color color, int x, int y, int width)
-    {
-        TextRenderer.DrawText(g, text, font, new Rectangle(x,y,width,22), color,
-            TextFormatFlags.NoPadding | TextFormatFlags.EndEllipsis | TextFormatFlags.VerticalCenter |
-            TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix);
-    }
-    static readonly Color[] Colors = { Mint, Hex("79C8E7"), Hex("FFBA77"), Hex("CAABFF"),
-        Hex("FF899E"), Hex("65DAC6"), Hex("ECDB81"), Hex("8DA9FF") };
-    public static Color Tint(Profile p, Marker marker)
-    {
-        if (marker.Kind == ActionType.Keyboard) return Hex("DDD1FB");
-        if (marker.Follow) return Muted;
-        int n = p.Rows.SelectMany(r => r.Events).Where(m => !m.Follow && m.Kind != ActionType.Keyboard)
-            .Select(m => new Point(m.X,m.Y)).Distinct().ToList().IndexOf(new Point(marker.X, marker.Y));
-        return Colors[Math.Max(0,n) % Colors.Length];
-    }
-}
-
 class Timeline : Control
 {
-    public const int LeftPad = 158, TopPad = 42, HeightPerRow = 100;
-    public int ScaleX = 108;
+    public const int LeftPad=172, TopPad=40, HeightPerRow=78;
+    public int ScaleX=120;
     public Editor Host;
+    readonly Rail horizontal=new Rail(true);
+    readonly Rail vertical=new Rail();
     Cycle dragging;
-    Marker moving, hover;
-    bool sizing, changed;
-    int offset, initialY;
+    Marker moving,hover;
+    bool sizing,changed;
+    int offset,initialY,pointer=-1,hoverRow=-1;
     public Timeline(Editor host)
     {
-        Host = host;
-        DoubleBuffered = true;
-        BackColor = Theme.Bg;
-        TabStop = true;
+        Host=host;
+        DoubleBuffered=true;
+        BackColor=Theme.Bg;
+        AccessibleName="Cycle timeline";
+        TabStop=true;
+        Controls.AddRange(new Control[]{horizontal,vertical});
+        horizontal.ValueChanged += (s,e)=>Invalidate();
+        vertical.ValueChanged += (s,e)=>Invalidate();
+        Resize += (s,e)=>Fit();
     }
-    int Pixels(int ms) { return (int)Math.Round(ms * ScaleX / 1000.0); }
+    int Pixels(int ms) { return (int)Math.Round(ms*(double)ScaleX/1000.0); }
+    int X(int ms) { return LeftPad+8+Pixels(ms)-horizontal.Value; }
     int Stamp(int x)
     {
-        int step = (ModifierKeys & Keys.Shift) != 0 ? 1 : Host.Data.Snap;
-        return Math.Max(0, (int)Math.Round((x - LeftPad) * 1000.0 / ScaleX / step) * step);
+        int step=(ModifierKeys & Keys.Shift)!=0 ? 1 : Host.Data.Snap;
+        return Math.Max(0,(int)Math.Round((x-LeftPad-8+horizontal.Value)*1000.0/ScaleX/step)*step);
+    }
+    static void SetRange(Rail bar,int extent,int page)
+    {
+        page=Math.Max(1,page);
+        bar.Maximum=Math.Max(0,extent-1);
+        bar.LargeChange=page;
+        bar.Value=Math.Min(bar.Value,Math.Max(0,extent-page));
+        bar.Visible=extent>page;
     }
     public void Fit()
     {
-        int ms = Host.Data.Rows.Max(r => r.Length);
-        Size = new Size(Math.Max(Parent.ClientSize.Width - 20, LeftPad + Pixels(ms) + 52),
-            TopPad + HeightPerRow * Host.Data.Rows.Count + 12);
+        if(Host==null || Host.Data.Rows.Count==0) return;
+        int width=Pixels(Host.Data.Rows.Max(r=>r.Length))+12;
+        int height=Host.Data.Rows.Count*HeightPerRow+46;
+        int page=Width-LeftPad-8;
+        if(height>Height-TopPad-(width>page ? horizontal.Height : 0)) page-=vertical.Width;
+        SetRange(horizontal,width,page);
+        SetRange(vertical,height,Height-TopPad-(width>page ? horizontal.Height : 0));
         Invalidate();
+    }
+    static void Scroll(Rail bar,int value)
+    {
+        bar.Value=Math.Max(0,Math.Min(bar.Maximum-bar.LargeChange+1,value));
+    }
+    public void Reveal(Cycle row,Marker marker)
+    {
+        int y=Host.Data.Rows.IndexOf(row)*HeightPerRow;
+        if(y<vertical.Value) Scroll(vertical,y);
+        else if(y+HeightPerRow>vertical.Value+vertical.LargeChange)
+            Scroll(vertical,y+HeightPerRow-vertical.LargeChange);
+        if(marker!=null && (X(marker.Time)<LeftPad || X(marker.Time)>Width-32))
+            Scroll(horizontal,Pixels(marker.Time)-horizontal.LargeChange/2);
+    }
+    public void ResetView() { horizontal.Value=vertical.Value=0; }
+    public void Zoom(bool more,int pivot)
+    {
+        pivot=Math.Max(0,pivot-LeftPad-8);
+        double time=(horizontal.Value+pivot)/(double)ScaleX;
+        ScaleX=Math.Max(30,Math.Min(3200,more ? ScaleX*3/2 : ScaleX*2/3));
+        Fit();
+        Scroll(horizontal,(int)(time*ScaleX)-pivot);
+    }
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        if((ModifierKeys & Keys.Control)!=0) Zoom(e.Delta>0,e.X);
+        else
+        {
+            Rail bar=(ModifierKeys & Keys.Shift)!=0 || !vertical.Visible ? horizontal : vertical;
+            Scroll(bar,bar.Value-e.Delta/2);
+        }
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        Graphics g = e.Graphics;
-        Rectangle clip = e.ClipRectangle;
-        int gap = ScaleX >= 300 ? 200 : ScaleX >= 68 ? 1000 : 2000;
-        int first = Math.Max(0,(int)((clip.Left - LeftPad - 80) * 1000.0 / ScaleX / gap));
-        int last = (int)((clip.Right - LeftPad) * 1000.0 / ScaleX / gap) + 1;
-        Theme.Label(g,"CYCLES",Theme.Bold,Theme.Muted,14,9,116);
-        for (int i = first; i <= last; i++)
-            Theme.Label(g,(i * gap / 1000.0).ToString("0.#") + "s",Theme.Small,Theme.Muted,LeftPad + Pixels(i * gap),9,68);
-
-        for (int i = 0; i < Host.Data.Rows.Count; i++)
+        var g=e.Graphics;
+        int gap=ScaleX>=1600 ? 50 : ScaleX>=700 ? 100 : ScaleX>=350 ? 200 : ScaleX>=145 ? 500 : ScaleX>=65 ? 1000 : 2500;
+        int first=(int)(horizontal.Value*1000.0/ScaleX/gap);
+        int last=first+(int)(Width*1000.0/ScaleX/gap)+2;
+        int minor=Host.Data.Snap;
+        if(Pixels(minor)<9 || minor>gap) minor=gap/5;
+        int firstTick=(int)(horizontal.Value*1000.0/ScaleX/minor);
+        Theme.Fill(g,Theme.Panel,0,0,Width,TopPad);
+        Theme.Label(g,"Cycles",Theme.Bold,Theme.Text,16,8,90);
+        Theme.Label(g,Host.Data.Rows.Count.ToString(),Theme.Mono,Theme.Quiet,LeftPad-39,8,36,true);
+        g.SetClip(new Rectangle(LeftPad-1,0,Math.Max(1,Width-LeftPad),Height));
+        for(int i=first;i<=last;i++)
         {
-            Cycle row = Host.Data.Rows[i];
-            int y = TopPad + i * HeightPerRow, end = LeftPad + Pixels(row.Length);
-            if (y + HeightPerRow < clip.Top || y > clip.Bottom) continue;
-            bool selected = row == Host.Row;
-            Color ink = row.Enabled ? Theme.Text : Theme.Muted;
-            Theme.Fill(g, selected ? Color.FromArgb(51,72,70) : Theme.Panel, 0,y,LeftPad-3,90);
-            if (selected) Theme.Fill(g,Theme.Mint,0,y,3,90);
-            Theme.Label(g,row.Name,Theme.Bold,ink,15,y+14,120);
-            Theme.Label(g,row.Enabled ? (row.Length/1000.0).ToString("0.###")+"s    ×"+row.Repeat : "Disabled",
-                Theme.Regular,Theme.Muted,15,y+37,130);
-            Theme.Label(g,"···",Theme.Bold,Theme.Muted,15,y+58,30);
-            Theme.Fill(g,row.Enabled ? Theme.Field : Theme.Bg,LeftPad,y,end-LeftPad,90);
-            for (int tick = first*5; tick <= last*5; tick++)
+            int x=X(i*gap);
+            Theme.Label(g,(i*gap/1000.0).ToString("0.##")+"s",Theme.Small,Theme.Muted,x+3,4,65);
+            Theme.Fill(g,Theme.Quiet,x,28,1,10);
+        }
+        g.ResetClip();
+        var state=g.Save();
+        g.SetClip(new Rectangle(0,TopPad,Width,Math.Max(1,Height-TopPad)));
+        for(int i=vertical.Value/HeightPerRow;i<Host.Data.Rows.Count;i++)
+        {
+            var row=Host.Data.Rows[i];
+            int y=TopPad+i*HeightPerRow-vertical.Value, end=X(row.Length);
+            if(y>=Height) break;
+            bool selected=row==Host.Row;
+            var ink=row.Enabled ? Theme.Text : Theme.Quiet;
+            Theme.Fill(g,selected ? Theme.Active : hoverRow==i ? Theme.Hover : Theme.Panel,0,y,LeftPad-1,HeightPerRow-2);
+            if(selected) Theme.Fill(g,Theme.Mint,0,y,3,HeightPerRow-2);
+            for(int j=0;j<6;j++) Theme.Fill(g,Theme.Quiet,14+(j%2)*5,y+33+j/2*5,2,2);
+            Theme.Label(g,row.Name,Theme.Bold,ink,33,y+15,105);
+            Theme.Label(g,row.Enabled ? Theme.Seconds(row.Length)+"    ×"+row.Repeat : "Disabled",Theme.Small,Theme.Muted,33,y+40,129);
+            Theme.Label(g,"\uE712",Theme.Icon,Theme.Muted,140,y+16,24);
+            var clip=g.Save();
+            g.IntersectClip(new Rectangle(LeftPad-1,y,Math.Max(1,Width-LeftPad),HeightPerRow-2));
+            Theme.Fill(g,row.Enabled ? Theme.Field : Theme.Bg,LeftPad,y,end-LeftPad,HeightPerRow-2);
+            for(int tick=firstTick;X(tick*minor)<=Math.Min(Width,end);tick++)
             {
-                int x = LeftPad + Pixels(tick*gap/5);
-                if (x > end) break;
-                Theme.Fill(g,Theme.Line,x,y,1,tick%5==0 ? 90 : 10);
+                int x=X(tick*minor);
+                Theme.Fill(g,Color.FromArgb(42,Theme.Quiet),x,y,1,7);
             }
-            Theme.Fill(g,selected ? Theme.Teal : Theme.Line,end-2,y,4,90);
-            foreach (Marker m in row.Events)
+            for(int tick=first;tick<=last && X(tick*gap)<=end;tick++)
+                Theme.Fill(g,Theme.Line,X(tick*gap),y,1,HeightPerRow-2);
+            Theme.Fill(g,selected ? Theme.Teal : Theme.Line,end-2,y,3,HeightPerRow-2);
+            Theme.Round(g,Theme.Quiet,Theme.Quiet,end-4,y+29,6,21,3);
+            foreach(var m in row.Events)
             {
-                int x = LeftPad + Pixels(m.Time);
-                Color color = row.Enabled ? Theme.Tint(Host.Data,m) : Theme.Muted;
-                int width = Pixels(m.Length);
-                if (width > 3) Theme.Fill(g,Color.FromArgb(60,color),x,y+18,width,54);
-                if (m == Host.Selected || m == hover)
+                int x=X(m.Time), width=Pixels(m.Length);
+                if(x+width<LeftPad-10 || x>Width+10) continue;
+                Color color=row.Enabled ? Host.ColorOf(m) : Theme.Quiet;
+                bool active=m==Host.Selected || m==hover;
+                if(width>5)
                 {
-                    Theme.Fill(g,Color.FromArgb(50,color),x-6,y,13,90);
-                    Theme.Fill(g,Theme.Text,x-5,y+81,11,6);
+                    int left=Math.Max(LeftPad,x);
+                    Theme.Round(g,Color.FromArgb(50,color),Color.FromArgb(100,color),left,y+18,
+                        Math.Min(Width,x+width)-left,45,5);
+                    if(width>34) Theme.Label(g,m.Kind==ActionType.Keyboard ? m.Key.ToString() : Theme.Names[(int)m.Kind],
+                        Theme.Small,color,x+8,y+28,width-10);
                 }
-                Theme.Fill(g,color,x-2,y+2,4,77);
-                Theme.Fill(g,color,x-4,y+1,8,7);
-                if (m.Kind != ActionType.Left)
-                    Theme.Label(g,m.Kind == ActionType.Keyboard ? m.Key.ToString() : m.Kind.ToString(),
-                        Theme.Small,color,x+5,y+35,85);
+                if(active) Theme.Fill(g,Color.FromArgb(40,color),x-7,y,15,HeightPerRow-2);
+                Theme.Fill(g,color,x-1,y+11,3,58);
+                Theme.Round(g,color,active ? Theme.Text : color,x-5,y+7,11,11,4);
+                Theme.Fill(g,color,x-3,y+67,7,3);
             }
-            if (row.Events.Count == 0 && end - LeftPad > 215)
-                Theme.Label(g,"Double-click to add an action",Theme.Regular,Theme.Muted,LeftPad+18,y+33,210);
-            if (Host.Runner != null && row == Host.Runner.Row)
-                Theme.Fill(g,Theme.Text,LeftPad + Pixels(Host.Runner.Position),y,2,90);
+            if(row.Events.Count==0 && end-LeftPad>220)
+                Theme.Label(g,"Double-click to add an action",Theme.Regular,Theme.Quiet,LeftPad+10,y+28,Math.Min(end,Width)-LeftPad-20,true);
+            if(Host.Runner!=null && row==Host.Runner.Row)
+                Theme.Fill(g,Theme.Text,X(Host.Runner.Position),y,2,HeightPerRow-2);
+            g.Restore(clip);
+        }
+        int addY=TopPad+Host.Data.Rows.Count*HeightPerRow-vertical.Value;
+        Theme.Label(g,"+   Add cycle",Theme.Bold,hoverRow==Host.Data.Rows.Count ? Theme.Mint : Theme.Muted,16,addY+10,134);
+        if(addY<Height)
+        {
+            int lineY=addY+21;
+            Theme.Fill(g,Theme.Line,LeftPad,lineY,Width-LeftPad-50,1);
+            Theme.Label(g,"\uE8EE",Theme.Icon,Theme.Teal,Width-40,lineY-12,22);
+        }
+        g.Restore(state);
+        if(pointer>=LeftPad && hoverRow>=0 && hoverRow<Host.Data.Rows.Count)
+        {
+            int stamp=moving!=null ? moving.Time : sizing && dragging!=null ? dragging.Length : hover!=null ? hover.Time : Stamp(pointer);
+            int x=X(stamp);
+            if(x<LeftPad || x>Width || stamp>Host.Data.Rows[hoverRow].Length) return;
+            int pos=Math.Max(LeftPad,Math.Min(Width-96,x-40));
+            Theme.Fill(g,Color.FromArgb(155,Theme.Mint),x,TopPad,1,Math.Min(Height,addY)-TopPad);
+            Theme.Round(g,Theme.Mint,Theme.Mint,pos,6,80,26);
+            Theme.Label(g,Theme.Seconds(stamp),Theme.Bold,Theme.Field,pos,7,80,true);
         }
     }
 
-    Cycle At(int y)
+    int IndexAt(int y) { return y<TopPad ? -1 : (y-TopPad+vertical.Value)/HeightPerRow; }
+    Marker Hit(Cycle r,int x)
     {
-        if (y < TopPad) return null;
-        return Host.Data.Rows.ElementAtOrDefault((y-TopPad)/HeightPerRow);
-    }
-    Marker Hit(Cycle r, int x)
-    {
-        return r.Events.OrderBy(m => Math.Abs(LeftPad + Pixels(m.Time) - x))
-            .FirstOrDefault(m => Math.Abs(LeftPad + Pixels(m.Time) - x) <= 6);
+        if(x<LeftPad-1) return null;
+        return r.Events.OrderBy(m=>Math.Abs(X(m.Time)-x)).FirstOrDefault(m=>Math.Abs(X(m.Time)-x)<=6);
     }
     protected override void OnMouseDown(MouseEventArgs e)
     {
-        if (Host.Busy) return;
+        if(Host.Busy) return;
         Focus();
-        var r = At(e.Y);
-        if (r == null) return;
-        var m = Hit(r,e.X);
+        int i=IndexAt(e.Y);
+        if(i==Host.Data.Rows.Count && e.X<LeftPad && e.Y-TopPad+vertical.Value-i*HeightPerRow<46)
+        { Host.AddRow(); return; }
+        if(i<0 || i>=Host.Data.Rows.Count) return;
+        var r=Host.Data.Rows[i];
+        var m=Hit(r,e.X);
         Host.Choose(r,m);
-        if (e.Button == MouseButtons.Right || (e.X < LeftPad && (e.Y-TopPad)%HeightPerRow >= 60))
+        if(e.Button==MouseButtons.Right || (e.X>=135 && e.X<LeftPad-1))
         {
             Host.MenuAt(this,e.Location);
             return;
         }
-        if (e.Button != MouseButtons.Left) return;
-        int end = LeftPad + Pixels(r.Length);
-        if (e.Clicks == 2 && e.X >= LeftPad && e.X < end && m == null)
+        if(e.Button!=MouseButtons.Left) return;
+        int end=X(r.Length);
+        if(e.Clicks==2 && e.X>=LeftPad && e.X<end && m==null)
         {
-            int time = Math.Min(r.Length-1,Stamp(e.X));
-            BeginInvoke(new Action(() => Host.Add(time)));
+            int time=Math.Min(r.Length-1,Stamp(e.X));
+            BeginInvoke(new Action(()=>Host.Add(time)));
             return;
         }
-        sizing = Math.Abs(e.X-end) <= 5 && m == null;
-        if (!sizing && m == null && e.X >= LeftPad) return;
-        dragging = r;
-        moving = m;
-        offset = m == null ? 0 : e.X - LeftPad - Pixels(m.Time);
-        initialY = e.Y;
-        Capture = true;
+        sizing=Math.Abs(e.X-end)<=5 && m==null && e.X>=LeftPad;
+        if(!sizing && m==null && e.X>=LeftPad) return;
+        dragging=r;
+        moving=m;
+        offset=m==null ? 0 : e.X-X(m.Time);
+        initialY=e.Y;
+        Capture=true;
     }
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if (Host.Busy) return;
-        var r = At(e.Y);
-        if (dragging != null)
+        if(Host.Busy) return;
+        pointer=e.X;
+        hoverRow=IndexAt(e.Y);
+        var r=hoverRow>=0 ? Host.Data.Rows.ElementAtOrDefault(hoverRow) : null;
+        if(dragging!=null)
         {
-            if (moving != null)
-                moving.Time = Math.Min(dragging.Length - moving.Length - 1, Stamp(e.X-offset));
-            else if (sizing)
-                dragging.Length = Math.Min(3600000,Math.Max(dragging.MinimumLength(),Stamp(e.X)));
-            else if (r != null && r != dragging && Math.Abs(e.Y-initialY)>6)
+            if(moving!=null) moving.Time=Math.Min(dragging.Length-moving.Length-1,Stamp(e.X-offset));
+            else if(sizing) dragging.Length=Math.Min(3600000,Math.Max(dragging.MinimumLength(),Stamp(e.X)));
+            else if(r!=null && r!=dragging && Math.Abs(e.Y-initialY)>6)
             {
-                var rows = Host.Data.Rows;
-                int dest = rows.IndexOf(r);
+                var rows=Host.Data.Rows;
                 rows.Remove(dragging);
-                rows.Insert(dest,dragging);
+                rows.Insert(hoverRow,dragging);
             }
             else return;
-            changed = true;
+            changed=true;
             Host.Preview(null);
             Invalidate();
             return;
         }
-        var m = r == null ? null : Hit(r,e.X);
-        Cursor = m != null || (r != null && Math.Abs(e.X-LeftPad-Pixels(r.Length)) <= 5)
-            ? Cursors.SizeWE : e.X < LeftPad ? Cursors.SizeAll : Cursors.Cross;
-        if (hover != m)
-        {
-            hover = m;
-            Host.Preview(m);
-            Invalidate();
-        }
+        var m=r==null ? null : Hit(r,e.X);
+        Cursor=m!=null || (r!=null && Math.Abs(e.X-X(r.Length))<=5) ? Cursors.SizeWE :
+            e.X<LeftPad ? (e.X>=135 || r==null ? Cursors.Hand : Cursors.SizeAll) : Cursors.Cross;
+        if(hover!=m) { hover=m; Host.Preview(m); }
+        Invalidate();
     }
     protected override void OnMouseLeave(EventArgs e)
     {
-        hover = null;
+        pointer=hoverRow=-1;
+        hover=null;
         Host.Preview(null);
         Invalidate();
     }
     protected override void OnMouseCaptureChanged(EventArgs e)
     {
-        if (Capture) return;
-        dragging = null;
-        moving = null;
-        if (changed) Host.RefreshEditor(true);
-        changed = false;
+        if(Capture) return;
+        dragging=null;
+        moving=null;
+        sizing=false;
+        if(changed) Host.RefreshEditor(true);
+        changed=false;
     }
 }
 

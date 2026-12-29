@@ -15,7 +15,12 @@ partial class Editor
     bool running, counting, registered, maximized, switching;
     uint target;
     Form question;
+    IntPtr pendingWindow;
+    readonly Stopwatch focusDelay=new Stopwatch();
+    bool resuming;
     [DllImport("user32.dll")] static extern short GetAsyncKeyState(int key);
+
+    [DllImport("user32.dll")] static extern bool ShowWindow(IntPtr window,int command);
 
     void Unregister()
     {
@@ -40,12 +45,20 @@ partial class Editor
                 && a>=Keys.F1 && a<=Keys.F11 && b>=Keys.F1 && b<=Keys.F12 && a!=b)
             { toggle=a; emergency=b; }
         }
-        Register(toggle);
+        if(!Register(toggle))
+        {
+            foreach(var candidate in new[]{Keys.F7,Keys.F8,Keys.F9})
+                if(candidate!=emergency && Register(candidate)) break;
+        }
         UpdateStart();
     }
     void UpdateStart()
     {
-        start.Text=registered ? "▶    Start     "+toggle : "▶    Start   ·   Set hotkey";
+        start.Hint=registered ? toggle.ToString() : "";
+        start.Text=registered ? "Start" : "Start (no hotkey)";
+        start.Invalidate();
+        tips.SetToolTip(start,registered ? toggle+" toggles playback. "+emergency+" stops immediately." :
+            "Choose a free shortcut in Shortcuts. "+emergency+" still stops playback.");
     }
     void Shortcuts()
     {
@@ -94,6 +107,7 @@ partial class Editor
         if (running) { Stop(); return; }
         try
         {
+            CommitNumbers(this);
             if (Data.Rows.Where(r=>r.Enabled).SelectMany(r=>r.Events)
                 .Any(m=>m.Kind==ActionType.Keyboard && (m.Key==toggle || m.Key==emergency)))
                 throw new InvalidOperationException("Change the shortcuts or remove their keyboard actions first.");
@@ -103,7 +117,14 @@ partial class Editor
         maximized=WindowState==FormWindowState.Maximized;
         running=counting=true;
         preview.Hide();
-        WindowState=FormWindowState.Minimized;
+        var focused=Native.GetForegroundWindow();
+        if(focused!=IntPtr.Zero && focused!=Handle)
+        {
+            // A global shortcut must not activate a different window while minimizing.
+            ShowWindow(Handle,7); // SW_SHOWMINNOACTIVE
+            if(Native.GetForegroundWindow()!=focused) Native.SetForegroundWindow(focused);
+        }
+        else WindowState=FormWindowState.Minimized;
         var area=Screen.FromPoint(Cursor.Position).WorkingArea;
         hud.Bounds=new Rectangle(area.Right-372,area.Top+14,358,37);
         hud.Status="Starting in 3     •     Switch to your target";
@@ -116,6 +137,9 @@ partial class Editor
     {
         if (!running) return;
         running=false;
+        pendingWindow=IntPtr.Zero;
+        focusDelay.Reset();
+        resuming=false;
         clock.Stop();
         watch.Stop();
         Runner.Release();
@@ -131,27 +155,64 @@ partial class Editor
         timeline.Invalidate();
         Preview(null);
     }
-    void AskToContinue()
+    void CheckFocus()
     {
-        watch.Stop();
-        Runner.Release();
-        hud.Hide();
-        var destination=Native.GetForegroundWindow();
+        if(!focusDelay.IsRunning)
+        {
+            watch.Stop();
+            Runner.Release();
+            hud.Hide();
+            focusDelay.Restart();
+        }
+        var active=Native.GetForegroundWindow();
+        if(resuming)
+        {
+            if(active==pendingWindow && Native.ForegroundProcess()==target)
+            {
+                resuming=false;
+                pendingWindow=IntPtr.Zero;
+                focusDelay.Reset();
+                hud.Show();
+                watch.Start();
+            }
+            else if(focusDelay.ElapsedMilliseconds>1000)
+            {
+                Stop();
+                footer.Text="Stopped because the selected application could not be activated.";
+            }
+            return;
+        }
+        if(active!=pendingWindow)
+        {
+            pendingWindow=active;
+            focusDelay.Restart();
+        }
+        if(focusDelay.ElapsedMilliseconds<180 || active==IntPtr.Zero) return;
+        uint destinationId;
+        Native.GetWindowThreadProcessId(active,out destinationId);
+        if(destinationId==0 || destinationId==Process.GetCurrentProcess().Id) { Stop(); return; }
+        string name;
+        try { using(var app=Process.GetProcessById((int)destinationId)) name=app.ProcessName; }
+        catch(ArgumentException) { return; }
+        AskToContinue(active,destinationId,name);
+    }
+    void AskToContinue(IntPtr destination,uint destinationId,string name)
+    {
         question=new Form { Text="TimeLoop paused", TopMost=true, ClientSize=new Size(400,136),
             StartPosition=FormStartPosition.CenterScreen, FormBorderStyle=FormBorderStyle.FixedDialog,
             MinimizeBox=false, MaximizeBox=false, BackColor=Theme.Bg, ForeColor=Theme.Text, Font=Theme.Regular };
-        Caption(question,"Application changed. Continue in the new app?",19,18,366,true);
+        Caption(question,"Continue playback in "+name+"?",19,18,366,true);
         Btn(question,"Stop",98,78,110,Stop);
         Btn(question,"Continue",219,78,156,()=>{
             switching=true;
             question.Close();
-            if (running && Native.SetForegroundWindow(destination))
+            if(running)
             {
-                target=Native.ForegroundProcess();
-                hud.Show();
-                watch.Start();
+                target=destinationId;
+                resuming=true;
+                focusDelay.Restart();
+                Native.SetForegroundWindow(destination);
             }
-            else Stop();
             switching=false;
         },true);
         question.FormClosed += (s,e)=>{
@@ -184,7 +245,7 @@ partial class Editor
             ms=0;
             counting=false;
         }
-        if (Native.ForegroundProcess()!=target) { AskToContinue(); return; }
+        if (focusDelay.IsRunning || Native.ForegroundProcess()!=target) { CheckFocus(); return; }
         try
         {
             if (!Runner.Tick(ms,target)) { Stop(); return; }
