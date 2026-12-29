@@ -72,7 +72,7 @@ class Timeline : Control
     {
         pivot=Math.Max(0,pivot-LeftPad-8);
         double time=(horizontal.Value+pivot)/(double)ScaleX;
-        ScaleX=Math.Max(30,Math.Min(3200,more ? ScaleX*3/2 : ScaleX*2/3));
+        ScaleX=Math.Max(30,Math.Min(16000,more ? ScaleX*3/2 : ScaleX*2/3));
         Fit();
         Scroll(horizontal,(int)(time*ScaleX)-pivot);
     }
@@ -89,11 +89,11 @@ class Timeline : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         var g=e.Graphics;
-        int gap=ScaleX>=1600 ? 50 : ScaleX>=700 ? 100 : ScaleX>=350 ? 200 : ScaleX>=145 ? 500 : ScaleX>=65 ? 1000 : 2500;
+        int gap=ScaleX>=9000 ? 10 : ScaleX>=4500 ? 20 : ScaleX>=1600 ? 50 : ScaleX>=700 ? 100 : ScaleX>=350 ? 200 : ScaleX>=145 ? 500 : ScaleX>=65 ? 1000 : 2500;
         int first=(int)(horizontal.Value*1000.0/ScaleX/gap);
         int last=first+(int)(Width*1000.0/ScaleX/gap)+2;
         int minor=Host.Data.Snap;
-        if(Pixels(minor)<9 || minor>gap) minor=gap/5;
+        if(Pixels(minor)<8) minor*=Math.Max(1,(int)Math.Ceiling(8.0*1000/ScaleX/minor));
         int firstTick=(int)(horizontal.Value*1000.0/ScaleX/minor);
         Theme.Fill(g,Theme.Panel,0,0,Width,TopPad);
         Theme.Label(g,"Cycle",Theme.Small,Theme.Muted,16,5,90);

@@ -13,9 +13,13 @@ static class Theme
         Danger = Hex("DE9891"), Rail = Hex("2A3035");
     static Color Hex(string hex) { return ColorTranslator.FromHtml("#" + hex); }
     static Font Face(string name,int size) { return new Font(name,size,FontStyle.Regular,GraphicsUnit.Pixel); }
-    public static Font Regular = Face("Segoe UI",13), Bold = Face("Segoe UI Semibold",13),
-        Small = Face("Segoe UI",12), Heading = Face("Segoe UI Semibold",12), Title = Face("Segoe UI Semibold",18),
-        Mono = Face("Consolas",13), Icon = Face("Segoe MDL2 Assets",13);
+    static Font Display(int size)
+    {
+        return new Font("Bahnschrift",size,FontStyle.Bold,GraphicsUnit.Pixel);
+    }
+    public static Font Regular = Face("Bahnschrift",14), Bold = Display(14),
+        Small = Face("Bahnschrift",13), Heading = Display(13), Title = Display(19),
+        Mono = Face("Cascadia Mono",12), Icon = Face("Segoe MDL2 Assets",13);
     public static readonly string[] Names = { "Left click", "Right click", "Middle click", "Double click", "Hold left", "Move cursor", "Drag", "Keyboard" };
     public static string Seconds(int ms) { return (ms/1000.0).ToString("0.###")+" s"; }
     public static void Fill(Graphics g, Color color, int x, int y, int w, int h)

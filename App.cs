@@ -10,6 +10,38 @@ partial class Editor
 {
     readonly Timer clock = new Timer { Interval=10 };
     readonly Stopwatch watch = new Stopwatch();
+    const int PulseMessage=0x8001;
+    delegate void TimerCallback(uint id,uint message,UIntPtr user,UIntPtr first,UIntPtr second);
+    [DllImport("winmm.dll")] static extern uint timeSetEvent(uint period,uint resolution,TimerCallback callback,UIntPtr user,uint flags);
+    [DllImport("winmm.dll")] static extern uint timeKillEvent(uint id);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window,int message,IntPtr wParam,IntPtr lParam);
+    TimerCallback pulse;
+    uint timerId;
+    int tickPending;
+    long nextDisplay;
+
+    void StartPlaybackClock()
+    {
+        nextDisplay=0;
+        var window=Handle;
+        // Keep input on the UI thread and never queue a backlog during a stall.
+        pulse=delegate {
+            if(System.Threading.Interlocked.Exchange(ref tickPending,1)==0 &&
+                !PostMessage(window,PulseMessage,IntPtr.Zero,IntPtr.Zero))
+                System.Threading.Interlocked.Exchange(ref tickPending,0);
+        };
+        const uint periodicSynchronousKill=0x101;
+        timerId=timeSetEvent(1,1,pulse,UIntPtr.Zero,periodicSynchronousKill);
+        if(timerId!=0) clock.Stop();
+    }
+    void StopPlaybackClock()
+    {
+        if(timerId==0) return;
+        timeKillEvent(timerId);
+        timerId=0;
+        pulse=null;
+        System.Threading.Interlocked.Exchange(ref tickPending,0);
+    }
     readonly Overlay hud = new Overlay();
     Keys toggle = Keys.F6, emergency = Keys.F12;
     bool running, counting, registered, maximized, switching;
@@ -95,6 +127,12 @@ partial class Editor
     }
     protected override void WndProc(ref Message msg)
     {
+        if(msg.Msg==PulseMessage)
+        {
+            System.Threading.Interlocked.Exchange(ref tickPending,0);
+            if(timerId!=0) OnTick(this,EventArgs.Empty);
+            return;
+        }
         if (msg.Msg==0x312 && msg.WParam.ToInt32()==1)
         {
             if (running || (Enabled && !picking && !switching)) Toggle();
@@ -142,6 +180,7 @@ partial class Editor
         focusDelay.Reset();
         resuming=false;
         clock.Stop();
+        StopPlaybackClock();
         watch.Stop();
         Runner.Release();
         hud.Hide();
@@ -160,6 +199,8 @@ partial class Editor
     {
         if(!focusDelay.IsRunning)
         {
+            StopPlaybackClock();
+            clock.Start();
             watch.Stop();
             Runner.Release();
             hud.Hide();
@@ -174,6 +215,7 @@ partial class Editor
                 pendingWindow=IntPtr.Zero;
                 focusDelay.Reset();
                 hud.Show();
+                StartPlaybackClock();
                 watch.Start();
             }
             else if(focusDelay.ElapsedMilliseconds>1000)
@@ -242,6 +284,7 @@ partial class Editor
         {
             target=Native.ForegroundProcess();
             if (target==0 || target==Process.GetCurrentProcess().Id) { Stop(); return; }
+            StartPlaybackClock();
             watch.Restart();
             ms=0;
             counting=false;
@@ -250,6 +293,8 @@ partial class Editor
         try
         {
             if (!Runner.Tick(ms,target)) { Stop(); return; }
+            if(ms<nextDisplay) return;
+            nextDisplay=ms+30;
             hud.Status=watch.Elapsed.ToString(@"hh\:mm\:ss")+"   ·   "+Runner.Completed+" loops   ·   "+Runner.Row.Name;
             hud.Progress=(double)Runner.Position/Runner.Row.Length;
             hud.Invalidate();

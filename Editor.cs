@@ -18,7 +18,7 @@ partial class Editor : Form
     Timeline timeline;
     Panel canvas, panel;
     TextBox profiles;
-    Drop snap;
+    Amount snap;
     Amount loops;
     CheckBox showAll;
     Label footer,header,summary,keyStatus;
@@ -29,7 +29,8 @@ partial class Editor : Form
     readonly Overlay preview=new Overlay();
     readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TimeLoop");
     readonly XmlSerializer serializer=new XmlSerializer(typeof(Profile));
-    readonly int[] steps={1,10,50,100,200,500,1000};
+    const int MaxInterval=60000;
+    readonly int[] steps={1,5,10,20,25,50,75,100,125,150,200,250,500,1000};
 
     public Color ColorOf(Marker m)
     {
@@ -158,7 +159,13 @@ partial class Editor : Form
         keyStatus=Caption(bottom,"",0,1,322);
         keyStatus.Font=Theme.Small;
         keyStatus.TextAlign=ContentAlignment.MiddleRight;
-        PinRight(bottom,keyStatus,15);
+        PinRight(bottom,keyStatus,48);
+        var help=Btn(bottom,"?",0,2,24,ShowGuide);
+        help.Height=24;
+        help.Font=Theme.Bold;
+        help.AccessibleName="TimeLoop help";
+        tips.SetToolTip(help,"TimeLoop help");
+        PinRight(bottom,help,9);
         panel=new Panel { Dock=DockStyle.Right, Width=284, BackColor=Theme.Panel, AutoScroll=true };
         panel.Paint+=(s,e)=>Theme.Fill(e.Graphics,Theme.Line,0,0,1,panel.Height);
         canvas=new Panel { Dock=DockStyle.Fill };
@@ -168,15 +175,26 @@ partial class Editor : Form
         title.ForeColor=Theme.Muted;
         Btn(bar,"Action",100,9,83,()=>Add(NextStamp()),false,"\uE710");
         showAll=Check(bar,"Show targets",207,9,143,false,v=>Preview(null));
-        var snapLabel=Caption(bar,"Snap",0,11,44);
-        PinRight(bar,snapLabel,195);
-        snap=ListBoxAt(bar,0,9,94,steps.Select(ms=>ms+" ms"));
-        snap.AccessibleName="Snap interval";
-        PinRight(bar,snap,99);
-        snap.SelectedItem="200 ms";
-        snap.SelectedIndexChanged+=(s,e)=>{
-            if(!binding && snap.SelectedIndex>=0) { Data.Snap=steps[snap.SelectedIndex]; RefreshEditor(true); }
+        var snapLabel=Caption(bar,"Snap (ms)",0,11,72);
+        PinRight(bar,snapLabel,219);
+        var interval=new Well();
+        Place(bar,interval,0,9,119,30);
+        PinRight(bar,interval,99);
+        snap=new Amount { Minimum=1, Maximum=MaxInterval, Value=Data.Snap, MaxLength=5,
+            Font=Theme.Mono, ForeColor=Theme.Text, BackColor=Theme.Field,
+            BorderStyle=BorderStyle.None, AccessibleName="Snap interval in milliseconds" };
+        Place(interval,snap,10,7,70,20);
+        snap.ValueChanged+=(s,e)=>{
+            if(binding) return;
+            Data.Snap=snap.Value;
+            RefreshEditor(true);
         };
+        tips.SetToolTip(snap,"Type 1–60,000 ms and press Enter. Default 200 ms.");
+        var presets=Btn(interval,"",86,2,30,ShowIntervals,false,"\uE70D");
+        presets.Height=26;
+        presets.Subtle=true;
+        presets.AccessibleName="Snap presets";
+        tips.SetToolTip(presets,"Snap presets");
         var minus=Btn(bar,"",0,9,33,()=>Zoom(false),false,"\uE71F");
         var plus=Btn(bar,"",0,9,33,()=>Zoom(true),false,"\uE8A3");
         minus.AccessibleName="Zoom out";
@@ -497,6 +515,67 @@ partial class Editor : Form
     }
 
     string currentName = "Untitled";
+    void ShowIntervals()
+    {
+        var menu=MenuFor();
+        foreach(int ms in steps)
+        {
+            string label=ms+" ms"+(ms==200 ? "   (default)" : "");
+            var item=menu.Items.Add(label,null,(s,e)=>snap.Value=ms);
+            if(ms==snap.Value) item.ForeColor=Theme.Mint;
+        }
+        menu.Show(snap.Parent,new Point(0,snap.Parent.Height));
+    }
+
+    void ShowGuide()
+    {
+        preview.Hide();
+        string startKey=registered ? toggle.ToString() : "Start";
+        using(var guide=new Form {
+            Text="TimeLoop help", Icon=Icon, BackColor=Theme.Panel, ForeColor=Theme.Text,
+            Font=Theme.Regular, StartPosition=FormStartPosition.CenterParent,
+            MinimizeBox=false, MaximizeBox=false, FormBorderStyle=FormBorderStyle.FixedDialog,
+            ClientSize=new Size(552,526), ShowInTaskbar=false })
+        {
+            var body=new Panel { Dock=DockStyle.Fill, AutoScroll=true };
+            var bottom=new Panel { Dock=DockStyle.Bottom, Height=50, BackColor=Theme.Bg };
+            guide.Controls.AddRange(new Control[]{body,bottom});
+            var close=Btn(bottom,"Close",440,10,94,guide.Close);
+            guide.CancelButton=close;
+            var title=Caption(body,"TimeLoop",20,12,475,true);
+            title.Font=Theme.Title;
+            int y=54;
+            Action<string,string> section=(label,text)=>{
+                var heading=Caption(body,label,20,y,496,true);
+                heading.ForeColor=Theme.Mint;
+                y+=27;
+                var copy=Caption(body,text,20,y,492);
+                copy.TextAlign=ContentAlignment.TopLeft;
+                copy.AutoEllipsis=false;
+                copy.Height=TextRenderer.MeasureText(text,copy.Font,new Size(copy.Width-6,2000),
+                    TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix).Height+6;
+                y+=copy.Height+10;
+            };
+            section("Create a click",
+                "Double-click an empty track at the time you want. Click a screen position to capture it, or press Esc to cancel. Hover over a marker to see its target. Matching colors indicate the same position.");
+            section("Set the interval",
+                "Type a number in Snap (ms) and press Enter, or choose a preset. The default is 200 ms (0.2 s). Snap controls the grid and spacing for + Action. Existing timestamps stay in place. Hold Shift while dragging for free placement. Use Ctrl + wheel to zoom.");
+            section("Repeat one click",
+                "Place a single click at 0 ms. Select the cycle name, set Length (ms) to the interval you want and set Full loops to 0. For example, 50 ms requests 20 clicks per second. Actual timing depends on Windows and the target app.");
+            section("Edit an action",
+                "Select a marker or its entry in Actions. Change the type, time or duration on the right. Follow cursor uses the live pointer. For a drag, pick both endpoints. For keyboard input, choose a key and its hold duration.");
+            section("Sequence cycles",
+                "Use Add cycle to create a row. Drag row labels to reorder them and drag the end of a track to resize it. Repeats runs that row multiple times. Full loops counts passes through all enabled rows. Set it to 1 for a test run.");
+            section("Run and stop",
+                "Press "+startKey+" and focus the target app during the three-second countdown. "+(registered ? "Press "+toggle+" again to stop, or use "+emergency+" for an emergency stop." : "Use "+emergency+" to stop.")+" Switching apps pauses playback. Use Shortcuts to change the keys.");
+            section("Save a profile",
+                "Enter a profile name beside Save and press Ctrl+S. Use the arrow beside the name to open a saved profile. New starts a blank timeline.");
+            body.AutoScrollMinSize=new Size(0,y+6);
+            guide.ShowDialog(this);
+        }
+        Preview(null);
+    }
+
     void OpenMenu()
     {
         var menu=MenuFor();
@@ -528,7 +607,7 @@ partial class Editor : Form
         footer.Text="Ready";
         profiles.Text=name;
         binding=true;
-        snap.SelectedIndex=Array.IndexOf(steps,data.Snap);
+        snap.Value=data.Snap;
         loops.Value=data.Loops;
         binding=false;
         dirty=false;
@@ -550,7 +629,7 @@ partial class Editor : Form
             if (!File.Exists(path)) throw new IOException("Choose a saved profile first.");
             Profile data;
             using (var file=File.OpenRead(path)) data=(Profile)serializer.Deserialize(file);
-            if (data.Rows.Count==0 || !steps.Contains(data.Snap) || data.Loops<0 || data.Loops>1000000 ||
+            if (data.Rows.Count==0 || data.Snap<1 || data.Snap>MaxInterval || data.Loops<0 || data.Loops>1000000 ||
                 data.Rows.Any(r=>r.Length<r.MinimumLength() || r.Length>3600000 || r.Repeat<1 || r.Repeat>100000 ||
                     r.Events.Any(m=>m.Time<0 || m.Time>=r.Length || m.Duration<1 || m.Duration>=3600000)))
                 throw new IOException("This profile contains invalid timing values.");

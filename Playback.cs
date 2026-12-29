@@ -49,7 +49,7 @@ public class Cycle
 
     public int MinimumLength()
     {
-        return Math.Max(100, Events.Select(m => m.Time + m.Length + 1).DefaultIfEmpty().Max());
+        return Math.Max(1, Events.Select(m => m.Time + m.Length + 1).DefaultIfEmpty().Max());
     }
 }
 
