@@ -7,15 +7,15 @@ using System.Windows.Forms;
 
 static class Theme
 {
-    public static Color Bg = Hex("1B2228"), Panel = Hex("232A30"), Field = Hex("171E24"),
-        Line = Hex("38434C"), Mint = Hex("61ED68"), Text = Hex("EEF3F1"), Muted = Hex("B3C1BF"),
-        Teal = Hex("68A18F"), Quiet = Hex("93A6AE"), Hover = Hex("33414B"), Active = Hex("253E36"),
-        Danger = Hex("FF999C"), Rail = Hex("29333C");
+    public static Color Bg = Hex("1B1F23"), Panel = Hex("22272B"), Field = Hex("15191C"),
+        Line = Hex("383F44"), Mint = Hex("8AC5AA"), Text = Hex("E0E5E5"), Muted = Hex("AFBABC"),
+        Teal = Hex("68A18F"), Quiet = Hex("93A0A5"), Hover = Hex("343C42"), Active = Hex("293A37"),
+        Danger = Hex("DE9891"), Rail = Hex("2A3035");
     static Color Hex(string hex) { return ColorTranslator.FromHtml("#" + hex); }
     static Font Face(string name,int size) { return new Font(name,size,FontStyle.Regular,GraphicsUnit.Pixel); }
-    public static Font Regular = Face("Segoe UI",14), Bold = Face("Segoe UI Semibold",14),
-        Small = Face("Segoe UI",12), Heading = Face("Segoe UI Semibold",18), Title = Face("Segoe UI Semibold",23),
-        Mono = Face("Consolas",14), Icon = Face("Segoe MDL2 Assets",15), LargeIcon = Face("Segoe MDL2 Assets",22);
+    public static Font Regular = Face("Segoe UI",13), Bold = Face("Segoe UI Semibold",13),
+        Small = Face("Segoe UI",12), Heading = Face("Segoe UI Semibold",12), Title = Face("Segoe UI Semibold",18),
+        Mono = Face("Consolas",13), Icon = Face("Segoe MDL2 Assets",13);
     public static readonly string[] Names = { "Left click", "Right click", "Middle click", "Double click", "Hold left", "Move cursor", "Drag", "Keyboard" };
     public static string Seconds(int ms) { return (ms/1000.0).ToString("0.###")+" s"; }
     public static void Fill(Graphics g, Color color, int x, int y, int w, int h)
@@ -23,25 +23,12 @@ static class Theme
         if(w<=0 || h<=0) return;
         using (var b = new SolidBrush(color)) g.FillRectangle(b, x,y,w,h);
     }
-    public static void Round(Graphics g,Color fill,Color edge,int x,int y,int w,int h,int radius=6)
+    public static void Box(Graphics g,Color fill,Color edge,int x,int y,int w,int h)
     {
         if(w<2 || h<2) return;
-        int d=Math.Min(Math.Min(w-1,h-1),radius*2);
-        var previous=g.SmoothingMode;
-        g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var path=new GraphicsPath())
-        using(var b=new SolidBrush(fill))
-        using(var p=new Pen(edge))
-        {
-            path.AddArc(x,y,d,d,180,90);
-            path.AddArc(x+w-d-1,y,d,d,270,90);
-            path.AddArc(x+w-d-1,y+h-d-1,d,d,0,90);
-            path.AddArc(x,y+h-d-1,d,d,90,90);
-            path.CloseFigure();
-            g.FillPath(b,path);
-            g.DrawPath(p,path);
-        }
-        g.SmoothingMode=previous;
+        Fill(g,fill,x,y,w,h);
+        if(fill!=edge)
+            using(var pen=new Pen(edge)) g.DrawRectangle(pen,x,y,w-1,h-1);
     }
     public static void Label(Graphics g,string text,Font font,Color color,int x,int y,int width,bool center=false)
     {
@@ -67,8 +54,8 @@ static class Theme
         }
         g.Restore(state);
     }
-    static readonly Color[] Colors = { Hex("65DAC6"), Hex("79C8E7"), Hex("FFBA77"), Hex("CAABFF"),
-        Hex("FF899E"), Hex("CBDF7B"), Hex("ECDB81"), Hex("8DA9FF") };
+    static readonly Color[] Colors = { Hex("7FB8AC"), Hex("83A9CA"), Hex("D2AB7F"), Hex("ACA0C2"),
+        Hex("CD8B8C"), Hex("ADBD87"), Hex("C4B889"), Hex("909CC8") };
     public static Color Palette(int i) { return Colors[i%Colors.Length]; }
 }
 
@@ -94,21 +81,21 @@ class Command : Button
     {
         var g=e.Graphics;
         g.Clear(Parent.BackColor);
-        var fill=Primary ? (down ? Theme.Teal : hover ? Color.FromArgb(141,250,146) : Theme.Mint)
-            : down ? Theme.Field : hover ? Theme.Hover : Subtle ? Parent.BackColor : Theme.Rail;
-        var edge=Focused && ShowFocusCues ? Theme.Text : Primary || Subtle ? fill : Theme.Line;
-        Theme.Round(g,fill,edge,0,0,Width,Height,7);
-        var ink=!Enabled ? Theme.Quiet : Primary ? Theme.Field : Destructive ? Theme.Danger : Theme.Text;
+        var fill=down ? Theme.Field : hover ? Theme.Hover : Subtle ? Parent.BackColor : Theme.Rail;
+        if(Primary) fill=down ? Theme.Active : hover ? Color.FromArgb(54,85,73) : Color.FromArgb(40,64,55);
+        var edge=Focused && ShowFocusCues ? Theme.Text : Primary ? Theme.Teal : Subtle ? fill : Theme.Line;
+        Theme.Box(g,fill,edge,0,0,Width,Height);
+        var ink=!Enabled ? Theme.Quiet : Primary ? Theme.Mint : Destructive && hover ? Theme.Danger : Theme.Text;
         int length=TextRenderer.MeasureText(Text,Font,Size.Empty,TextFormatFlags.NoPadding).Width;
-        int icon=Glyph.Length==0 ? 0 : Text.Length==0 ? 16 : 24;
-        int x=Math.Max(6,(Width-length-icon-(Hint.Length>0 ? 43 : 0))/2);
+        int icon=Glyph.Length==0 ? 0 : Text.Length==0 ? 14 : 21;
+        int x=Math.Max(4,(Width-length-icon-(Hint.Length>0 ? 43 : 0))/2);
         int y=(Height-24)/2;
-        if(icon!=0) Theme.Label(g,Glyph,Theme.Icon,ink,x,y,18);
+        if(icon!=0) Theme.Label(g,Glyph,Theme.Icon,Primary || hover ? ink : Theme.Muted,x,y,16);
         Theme.Label(g,Text,Font,ink,x+icon,y,Width-x-icon-5);
         if(Hint.Length>0)
         {
-            Theme.Round(g,Color.FromArgb(35,0,0,0),Color.FromArgb(60,0,0,0),Width-47,y+1,32,22,4);
-            Theme.Label(g,Hint,Theme.Small,ink,Width-47,y,32,true);
+            Theme.Fill(g,Theme.Teal,Width-41,y+5,1,14);
+            Theme.Label(g,Hint,Theme.Mono,ink,Width-40,y,39,true);
         }
     }
 }
@@ -119,7 +106,7 @@ class Well : Panel
     protected override void OnPaint(PaintEventArgs e)
     {
         e.Graphics.Clear(Parent.BackColor);
-        Theme.Round(e.Graphics,Theme.Field,ContainsFocus ? Theme.Mint : Theme.Line,0,0,Width,Height);
+        Theme.Box(e.Graphics,Theme.Field,ContainsFocus ? Theme.Mint : Theme.Line,0,0,Width,Height);
     }
     protected override void OnEnter(EventArgs e) { base.OnEnter(e); Invalidate(); }
     protected override void OnLeave(EventArgs e) { base.OnLeave(e); Invalidate(); }
@@ -132,12 +119,11 @@ class Switch : CheckBox
     {
         var g=e.Graphics;
         g.Clear(Parent.BackColor);
-        int y=(Height-18)/2;
-        Color fill=Checked ? Theme.Mint : Theme.Line;
-        Theme.Round(g,fill,Focused && ShowFocusCues ? Theme.Text : fill,0,y,32,18,9);
-        g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var b=new SolidBrush(Checked ? Theme.Field : Theme.Muted)) g.FillEllipse(b,Checked ? 17 : 3,y+3,12,12);
-        Theme.Label(g,Text,Theme.Regular,Theme.Text,41,y-3,Width-41);
+        int y=(Height-14)/2;
+        Color edge=Focused && ShowFocusCues ? Theme.Text : Checked ? Theme.Teal : Theme.Quiet;
+        Theme.Box(g,Checked ? Theme.Active : Theme.Field,edge,1,y,14,14);
+        if(Checked) Theme.Label(g,"\uE73E",Theme.Icon,Theme.Mint,1,y-5,14,true);
+        Theme.Label(g,Text,Theme.Regular,Theme.Text,23,y-5,Width-23);
     }
 }
 
@@ -188,7 +174,7 @@ class Drop : Command
     {
         var g=e.Graphics;
         g.Clear(Parent.BackColor);
-        Theme.Round(g,Theme.Field,Focused ? Theme.Mint : Theme.Line,0,0,Width,Height);
+        Theme.Box(g,Theme.Field,Focused ? Theme.Mint : Theme.Line,0,0,Width,Height);
         Theme.Label(g,Text,Theme.Regular,Theme.Text,11,(Height-24)/2,Width-38);
         Theme.Label(g,"\uE70D",Theme.Icon,Theme.Muted,Width-26,(Height-24)/2,20);
     }
@@ -299,8 +285,8 @@ class Rail : Control
     protected override void OnPaint(PaintEventArgs e)
     {
         Color fill=Capture ? Theme.Teal : Theme.Quiet;
-        if(horizontal) Theme.Round(e.Graphics,fill,fill,Start,4,Thumb,4,2);
-        else Theme.Round(e.Graphics,fill,fill,4,Start,4,Thumb,2);
+        if(horizontal) Theme.Fill(e.Graphics,fill,Start,4,Thumb,4);
+        else Theme.Fill(e.Graphics,fill,4,Start,4,Thumb);
     }
     protected override void OnMouseDown(MouseEventArgs e)
     {
@@ -324,7 +310,12 @@ class EventTable : Control
 {
     readonly Editor host;
     readonly Rail scroll=new Rail();
-    const int TopY=74, RowHeight=36;
+    const int TopY=62, RowHeight=30;
+    public void FitRows(int available)
+    {
+        int rows=(int)Math.Round((available/3.0-TopY)/RowHeight);
+        Height=TopY+Math.Max(3,Math.Min(7,rows))*RowHeight;
+    }
     int hovered=-1;
     Marker[] items=new Marker[0];
     public EventTable(Editor editor)
@@ -355,12 +346,12 @@ class EventTable : Control
     {
         Graphics g=e.Graphics;
         Theme.Fill(g,Theme.Line,0,0,Width,1);
-        Theme.Label(g,"Actions",Theme.Heading,Theme.Text,18,10,90);
-        Theme.Label(g,host.Row.Name+"   /   "+items.Length,Theme.Regular,Theme.Muted,104,11,Width-130);
-        int[] columns={20,Width/5,Width*43/100,Width*76/100,Width-20};
+        Theme.Label(g,"ACTIONS",Theme.Heading,Theme.Muted,16,5,72);
+        Theme.Label(g,host.Row.Name+"    ·    "+items.Length+(items.Length==1 ? " action" : " actions"),Theme.Regular,Theme.Text,94,5,Width-110);
+        int[] columns={16,Timeline.LeftPad+8,Width*44/100,Width*79/100,Width-20};
         string[] labels={"Time","Action","Target","Duration"};
-        Theme.Fill(g,Theme.Bg,0,42,Width,32);
-        for(int j=0;j<4;j++) Theme.Label(g,labels[j],Theme.Small,Theme.Muted,columns[j],46,columns[j+1]-columns[j]);
+        Theme.Fill(g,Theme.Bg,0,34,Width,28);
+        for(int j=0;j<4;j++) Theme.Label(g,labels[j],Theme.Small,Theme.Muted,columns[j],36,columns[j+1]-columns[j]);
         if(items.Length==0)
         {
             Theme.Label(g,"No actions in this cycle",Theme.Regular,Theme.Quiet,
@@ -376,13 +367,13 @@ class EventTable : Control
                 Theme.Fill(g,host.Selected==m ? Theme.Active : Theme.Hover,0,y,Width,RowHeight);
             Theme.Fill(g,Theme.Line,0,y+RowHeight-1,Width,1);
             Color tint=host.ColorOf(m);
-            Theme.Round(g,tint,tint,20,y+13,9,9,4);
-            Theme.Label(g,(m.Time/1000.0).ToString("0.000")+" s",Theme.Mono,Theme.Text,39,y+6,columns[1]-42);
-            Theme.Label(g,Theme.Names[(int)m.Kind],Theme.Bold,Theme.Text,columns[1],y+6,columns[2]-columns[1]);
+            Theme.Fill(g,tint,16,y+9,3,12);
+            Theme.Label(g,(m.Time/1000.0).ToString("0.000")+" s",Theme.Mono,Theme.Text,30,y+3,columns[1]-34);
+            Theme.Label(g,Theme.Names[(int)m.Kind],Theme.Regular,Theme.Text,columns[1],y+3,columns[2]-columns[1]);
             string target=m.Kind==ActionType.Keyboard ? m.Key.ToString() : m.Follow ? "Cursor" : m.X+", "+m.Y;
             if(m.Kind==ActionType.Drag) target+=" → "+m.EndX+", "+m.EndY;
-            Theme.Label(g,target,Theme.Regular,Theme.Muted,columns[2],y+6,columns[3]-columns[2]-6);
-            Theme.Label(g,m.Length==0 ? "—" : m.Length+" ms",Theme.Regular,Theme.Muted,columns[3],y+6,columns[4]-columns[3]);
+            Theme.Label(g,target,Theme.Mono,Theme.Muted,columns[2],y+3,columns[3]-columns[2]-6);
+            Theme.Label(g,m.Length==0 ? "—" : m.Length+" ms",Theme.Mono,Theme.Muted,columns[3],y+3,columns[4]-columns[3]);
         }
     }
     void SelectItem(int i)

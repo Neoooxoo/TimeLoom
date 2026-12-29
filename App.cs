@@ -57,6 +57,7 @@ partial class Editor
         start.Hint=registered ? toggle.ToString() : "";
         start.Text=registered ? "Start" : "Start (no hotkey)";
         start.Invalidate();
+        keyStatus.Text=(registered ? toggle+"   Start / stop        " : "")+emergency+"   Emergency stop";
         tips.SetToolTip(start,registered ? toggle+" toggles playback. "+emergency+" stops immediately." :
             "Choose a free shortcut in Shortcuts. "+emergency+" still stops playback.");
     }

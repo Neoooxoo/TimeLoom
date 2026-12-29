@@ -21,7 +21,7 @@ partial class Editor : Form
     Drop snap;
     Amount loops;
     CheckBox showAll;
-    Label footer,header,summary;
+    Label footer,header,summary,keyStatus;
     Command start;
     EventTable table;
     readonly ToolTip tips=new ToolTip();
@@ -33,7 +33,7 @@ partial class Editor : Form
 
     public Color ColorOf(Marker m)
     {
-        if(m.Kind==ActionType.Keyboard) return Color.FromArgb(202,171,255);
+        if(m.Kind==ActionType.Keyboard) return Color.FromArgb(176,161,199);
         if(m.Follow) return Theme.Muted;
         var point=new Point(m.X,m.Y);
         if(!colors.ContainsKey(point)) colors.Add(point,Theme.Palette(colors.Count));
@@ -55,37 +55,37 @@ partial class Editor : Form
     {
         var b=new Command { Text=text, Primary=primary, Glyph=icon, AccessibleName=text };
         b.Click+=(s,e)=>action();
-        Place(parent,b,x,y,w,36);
+        Place(parent,b,x,y,w,30);
         return b;
     }
     static Drop ListBoxAt(Control parent,int x,int y,int w,IEnumerable<string> options)
     {
         var c=new Drop(options);
-        Place(parent,c,x,y,w,32);
+        Place(parent,c,x,y,w,30);
         return c;
     }
     static TextBox Entry(Control parent,int x,int y,int w,string value,string name)
     {
         var frame=new Well();
-        Place(parent,frame,x,y,w,36);
+        Place(parent,frame,x,y,w,30);
         var input=new TextBox { Text=value, ForeColor=Theme.Text, BackColor=Theme.Field,
             Font=Theme.Regular, BorderStyle=BorderStyle.None, AccessibleName=name, MaxLength=80 };
-        Place(frame,input,11,8,w-22,22);
+        Place(frame,input,9,6,w-18,22);
         return input;
     }
     static Amount Number(Control parent,int x,int y,int w,int min,int max,int value,Action<int> update,string name)
     {
         var frame=new Well();
-        Place(parent,frame,x,y,w,36);
+        Place(parent,frame,x,y,w,30);
         var n=new Amount { Minimum=min, Maximum=max, Value=value, BackColor=Theme.Field, MaxLength=8,
             ForeColor=Theme.Text, Font=Theme.Mono, AccessibleName=name, BorderStyle=BorderStyle.None };
         n.ValueChanged+=(s,e)=>update(n.Value);
-        Place(frame,n,10,10,w-40,20);
+        Place(frame,n,9,7,w-38,20);
         for(int i=0;i<2;i++)
         {
             int dir=i==0 ? 1 : -1;
-            var step=Btn(frame,"",w-28,2+i*16,24,()=>n.Value+=dir*n.Step,false,i==0 ? "\uE70E" : "\uE70D");
-            step.Height=16;
+            var step=Btn(frame,"",w-28,1+i*14,24,()=>n.Value+=dir*n.Step,false,i==0 ? "\uE70E" : "\uE70D");
+            step.Height=14;
             step.Subtle=true;
             step.TabStop=false;
             step.AccessibleName=(dir==1 ? "Increase " : "Decrease ")+name;
@@ -125,86 +125,92 @@ partial class Editor : Form
         StartPosition=FormStartPosition.CenterScreen;
         AutoScaleMode=AutoScaleMode.None;
         MinimumSize=new Size(992,640);
-        ClientSize=new Size(1250,788);
+        ClientSize=new Size(1180,704);
         Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         Data.Rows.Add(new Cycle());
         Row=Data.Rows[0];
-        var top=new Panel { Dock=DockStyle.Top, Width=ClientSize.Width, Height=76, BackColor=Theme.Panel };
+        var top=new Panel { Dock=DockStyle.Top, Width=ClientSize.Width, Height=54, BackColor=Theme.Panel };
         top.Paint+=(s,e)=>{
-            Theme.Logo(e.Graphics,20,24,1);
+            Theme.Logo(e.Graphics,15,16,.76f);
             Theme.Fill(e.Graphics,Theme.Line,0,top.Height-1,top.Width,1);
         };
-        var logo=Caption(top,"TimeLoop",64,19,122,true);
+        var logo=Caption(top,"TimeLoop",49,9,104,true);
         logo.Font=Theme.Title;
         logo.Height=36;
-        Rule(top,192,21,1,34);
-        profiles=Entry(top,211,20,193,"Untitled","Profile name");
+        Rule(top,147,14,1,26);
+        profiles=Entry(top,165,12,193,"Untitled","Profile name");
         profiles.Width-=30;
-        var open=Btn(profiles.Parent,"",155,3,33,OpenMenu,false,"\uE70D");
+        var open=Btn(profiles.Parent,"",155,2,33,OpenMenu,false,"\uE70D");
         open.Subtle=true;
-        open.Height=30;
+        open.Height=26;
         open.AccessibleName="Open saved profile";
         tips.SetToolTip(open,"Open saved profile");
-        Btn(top,"Save",414,20,86,SaveProfile,false,"\uE74E");
-        Btn(top,"New",508,20,83,NewProfile,false,"\uE8A5").Subtle=true;
-        PinRight(top,Btn(top,"Shortcuts",0,20,117,Shortcuts,false,"\uE765"),212);
-        start=Btn(top,"Start",0,16,178,Toggle,true,"\uE768");
-        start.Height=44;
-        PinRight(top,start,20);
+        Btn(top,"Save",366,12,76,SaveProfile,false,"\uE74E").Subtle=true;
+        Btn(top,"New",444,12,72,NewProfile,false,"\uE8A5").Subtle=true;
+        PinRight(top,Btn(top,"Shortcuts",0,12,108,Shortcuts,false,"\uE765"),162);
+        start=Btn(top,"Start",0,11,132,Toggle,true,"\uE768");
+        start.Height=32;
+        PinRight(top,start,15);
 
-        var bottom=new Panel { Dock=DockStyle.Bottom, Height=40, BackColor=Theme.Field };
-        footer=Caption(bottom,"",18,7,800);
+        var bottom=new Panel { Dock=DockStyle.Bottom, Height=28, Width=ClientSize.Width, BackColor=Theme.Field };
+        footer=Caption(bottom,"",15,1,600);
         footer.Font=Theme.Small;
-        panel=new Panel { Dock=DockStyle.Right, Width=302, BackColor=Theme.Panel, AutoScroll=true };
+        keyStatus=Caption(bottom,"",0,1,322);
+        keyStatus.Font=Theme.Small;
+        keyStatus.TextAlign=ContentAlignment.MiddleRight;
+        PinRight(bottom,keyStatus,15);
+        panel=new Panel { Dock=DockStyle.Right, Width=284, BackColor=Theme.Panel, AutoScroll=true };
         panel.Paint+=(s,e)=>Theme.Fill(e.Graphics,Theme.Line,0,0,1,panel.Height);
         canvas=new Panel { Dock=DockStyle.Fill };
-        var bar=new Panel { Dock=DockStyle.Top, Height=72, Width=ClientSize.Width-panel.Width };
-        var title=Caption(bar,"Timeline",18,22,93,true);
+        var bar=new Panel { Dock=DockStyle.Top, Height=48, Width=ClientSize.Width-panel.Width };
+        var title=Caption(bar,"TIMELINE",16,11,84,true);
         title.Font=Theme.Heading;
-        Btn(bar,"Action",119,18,98,()=>Add(NextStamp()),false,"\uE710");
-        showAll=Check(bar,"Show targets",235,21,143,false,v=>Preview(null));
-        var snapLabel=Caption(bar,"Snap",0,22,44);
-        PinRight(bar,snapLabel,224);
-        snap=ListBoxAt(bar,0,20,102,steps.Select(ms=>ms+" ms"));
+        title.ForeColor=Theme.Muted;
+        Btn(bar,"Action",100,9,83,()=>Add(NextStamp()),false,"\uE710");
+        showAll=Check(bar,"Show targets",207,9,143,false,v=>Preview(null));
+        var snapLabel=Caption(bar,"Snap",0,11,44);
+        PinRight(bar,snapLabel,195);
+        snap=ListBoxAt(bar,0,9,94,steps.Select(ms=>ms+" ms"));
         snap.AccessibleName="Snap interval";
-        PinRight(bar,snap,118);
+        PinRight(bar,snap,99);
         snap.SelectedItem="200 ms";
         snap.SelectedIndexChanged+=(s,e)=>{
             if(!binding && snap.SelectedIndex>=0) { Data.Snap=steps[snap.SelectedIndex]; RefreshEditor(true); }
         };
-        var minus=Btn(bar,"",0,18,39,()=>Zoom(false),false,"\uE71F");
-        var plus=Btn(bar,"",0,18,39,()=>Zoom(true),false,"\uE8A3");
+        var minus=Btn(bar,"",0,9,33,()=>Zoom(false),false,"\uE71F");
+        var plus=Btn(bar,"",0,9,33,()=>Zoom(true),false,"\uE8A3");
         minus.AccessibleName="Zoom out";
         plus.AccessibleName="Zoom in";
         tips.SetToolTip(minus,"Zoom out");
         tips.SetToolTip(plus,"Zoom in");
-        PinRight(bar,minus,61);
+        PinRight(bar,minus,50);
         PinRight(bar,plus,16);
         timeline=new Timeline(this) { Dock=DockStyle.Fill };
         table=new EventTable(this) { Dock=DockStyle.Bottom };
         canvas.Controls.AddRange(new Control[]{timeline,table,bar});
-        canvas.Resize+=(s,e)=>table.Height=Math.Max(132,Math.Min(248,canvas.Height/3));
-        var transport=new Panel { Dock=DockStyle.Bottom, Height=76, BackColor=Theme.Panel, Width=ClientSize.Width };
+        canvas.Resize+=(s,e)=>table.FitRows(canvas.Height);
+        var transport=new Panel { Dock=DockStyle.Bottom, Height=50, BackColor=Theme.Panel, Width=ClientSize.Width };
         transport.Paint+=(s,e)=>Theme.Fill(e.Graphics,Theme.Line,0,0,transport.Width,1);
-        var playLabel=Caption(transport,"Playback",19,12,126,true);
+        var playLabel=Caption(transport,"PLAYBACK",16,12,96,true);
         playLabel.Font=Theme.Heading;
-        summary=Caption(transport,"",20,38,478);
-        summary.Font=Theme.Small;
-        var mode=Caption(transport,"Full loops",0,23,85,true);
-        PinRight(transport,mode,199);
-        loops=Number(transport,0,20,111,0,1000000,0,v=>{ if(!binding) { Data.Loops=v; Mark(); } },"Full loops");
-        PinRight(transport,loops.Parent,88);
-        var forever=Btn(transport,"∞",0,20,54,()=>loops.Value=0);
-        forever.Font=Theme.Heading;
+        playLabel.ForeColor=Theme.Muted;
+        summary=Caption(transport,"",116,12,480);
+        summary.Font=Theme.Mono;
+        var mode=Caption(transport,"Full loops",0,12,81);
+        PinRight(transport,mode,173);
+        loops=Number(transport,0,10,106,0,1000000,0,v=>{ if(!binding) { Data.Loops=v; Mark(); } },"Full loops");
+        PinRight(transport,loops.Parent,62);
+        var forever=Btn(transport,"∞",0,10,41,()=>loops.Value=0);
+        forever.Font=Theme.Title;
         forever.AccessibleName="Repeat forever";
         tips.SetToolTip(forever,"Repeat forever (0)");
-        PinRight(transport,forever,22);
+        PinRight(transport,forever,15);
         Controls.AddRange(new Control[]{canvas,panel,transport,bottom,top});
         Shown+=(s,e)=>{
             Directory.CreateDirectory(folder);
             LoadShortcuts();
             RefreshEditor(false);
-            footer.Text="Double-click a track to pick a target.   •   Shift-drag for free movement.   •   Ctrl + wheel to zoom.";
+            footer.Text="Ready";
         };
         FormClosing+=(s,e)=>{
             if(running) Stop();
@@ -237,6 +243,7 @@ partial class Editor : Form
     void Mark()
     {
         dirty=true;
+        footer.Text="Unsaved changes";
         Text="TimeLoop  •  "+currentName+" *";
         Sync();
     }
@@ -254,47 +261,43 @@ partial class Editor : Form
         panel.SuspendLayout();
         panel.AutoScrollPosition=Point.Empty;
         while(panel.Controls.Count>0) panel.Controls[0].Dispose();
-        header=Caption(panel,Selected==null ? "Cycle settings" : "Action settings",22,22,228,true);
+        header=Caption(panel,Selected==null ? "CYCLE PROPERTIES" : "ACTION PROPERTIES",16,11,200,true);
         header.Font=Theme.Heading;
-        Rule(panel,20,70,254);
+        header.ForeColor=Theme.Muted;
+        Rule(panel,0,47,panel.Width);
         if(Selected==null) RowPanel();
         else MarkerPanel();
-        foreach(Control c in panel.Controls)
-        {
-            if(c.Top>=390) c.Top-=46;
-            else if(c.Top>=280) c.Top-=39;
-            else if(c.Top>=150) c.Top-=28;
-            else if(c.Top>=65) c.Top-=17;
-        }
         panel.ResumeLayout();
         Preview(null);
     }
     void RowPanel()
     {
         Cycle r=Row;
-        Caption(panel,"Cycle name",22,89,222);
-        var title=Entry(panel,22,117,250,r.Name,"Cycle name");
+        Caption(panel,"Name",16,66,85);
+        var title=Entry(panel,104,64,164,r.Name,"Cycle name");
         title.TextChanged+=(s,e)=>{ r.Name=title.Text; Mark(); };
-        Caption(panel,"Length (ms)",22,168,122);
-        Caption(panel,"Repeats",160,168,110);
-        Number(panel,22,196,126,r.MinimumLength(),3600000,r.Length,v=>{
+        Caption(panel,"Length (ms)",16,105,86);
+        Caption(panel,"Repeats",16,144,86);
+        Number(panel,104,103,164,r.MinimumLength(),3600000,r.Length,v=>{
             r.Length=v; Mark(); timeline.Fit();
         },"Cycle length").Step=Data.Snap;
-        Number(panel,160,196,112,1,100000,r.Repeat,v=>{ r.Repeat=v; Mark(); },"Cycle repeats");
-        Check(panel,"Include in playback",22,250,245,r.Enabled,v=>{ r.Enabled=v; Mark(); Preview(null); });
-        Rule(panel,22,303,250);
-        Caption(panel,"Arrange",22,318,225,true);
-        Btn(panel,"Move up",22,354,120,()=>ShiftRow(-1),false,"\uE74A").Enabled=Data.Rows.First()!=r;
-        Btn(panel,"Move down",150,354,122,()=>ShiftRow(1),false,"\uE74B").Enabled=Data.Rows.Last()!=r;
-        Btn(panel,"Duplicate",22,401,120,Duplicate,false,"\uE8C8");
-        Btn(panel,"Delete",150,401,122,DeleteRow,false,"\uE74D").Destructive=true;
+        Number(panel,104,142,164,1,100000,r.Repeat,v=>{ r.Repeat=v; Mark(); },"Cycle repeats");
+        Check(panel,"Enabled",104,181,160,r.Enabled,v=>{ r.Enabled=v; Mark(); Preview(null); });
+        Rule(panel,16,224,252);
+        Caption(panel,"CYCLE TOOLS",16,235,225).Font=Theme.Heading;
+        Btn(panel,"Move up",16,271,122,()=>ShiftRow(-1),false,"\uE74A").Enabled=Data.Rows.First()!=r;
+        Btn(panel,"Move down",146,271,122,()=>ShiftRow(1),false,"\uE74B").Enabled=Data.Rows.Last()!=r;
+        Btn(panel,"Duplicate",16,309,122,Duplicate,false,"\uE8C8");
+        Btn(panel,"Delete",146,309,122,DeleteRow,false,"\uE74D").Destructive=true;
     }
     void MarkerPanel()
     {
         var m=Selected;
-        Btn(panel,"",235,18,38,()=>Choose(Row,null),false,"\uE711").AccessibleName="Back to cycle";
-        Caption(panel,"Action",22,88,220);
-        var kind=ListBoxAt(panel,22,117,250,Theme.Names);
+        var close=Btn(panel,"",238,9,30,()=>Choose(Row,null),false,"\uE711");
+        close.Subtle=true;
+        close.AccessibleName="Back to cycle";
+        Caption(panel,"Type",16,66,86);
+        var kind=ListBoxAt(panel,104,64,164,Theme.Names);
         kind.AccessibleName="Action type";
         kind.SelectedIndex=(int)m.Kind;
         kind.SelectionChangeCommitted+=(s,e)=>{
@@ -303,16 +306,16 @@ partial class Editor : Form
             Row.Length=Math.Max(Row.Length,Row.MinimumLength());
             BeginInvoke(new Action(()=>RefreshEditor(true)));
         };
-        Caption(panel,"Time (ms)",22,165,122);
+        Caption(panel,"Time (ms)",16,105,86);
         bool hasDuration=m.Kind==ActionType.Keyboard || m.Kind==ActionType.Drag || m.Kind==ActionType.Hold;
-        var stamp=Number(panel,22,194,hasDuration ? 120 : 250,0,Row.Length-m.Length-1,m.Time,v=>{
+        var stamp=Number(panel,104,103,164,0,Row.Length-m.Length-1,m.Time,v=>{
             m.Time=v; Mark(); RevealSelection();
         },"Action time");
         stamp.Step=Data.Snap;
         if(hasDuration)
         {
-            Caption(panel,"Duration (ms)",152,165,125);
-            var duration=Number(panel,152,194,120,1,3600000-m.Time-1,m.Duration,v=>{
+            Caption(panel,"Duration (ms)",16,144,87);
+            var duration=Number(panel,104,142,164,1,3600000-m.Time-1,m.Duration,v=>{
                 m.Duration=v;
                 Row.Length=Math.Max(Row.Length,Row.MinimumLength());
                 stamp.Maximum=Row.Length-m.Length-1;
@@ -321,26 +324,37 @@ partial class Editor : Form
             },"Action duration");
             stamp.ValueChanged+=(s,e)=>duration.Maximum=3600000-m.Time-1;
         }
+        int targetY=hasDuration ? 203 : 164;
+        Rule(panel,16,targetY-16,252);
         if(m.Kind==ActionType.Keyboard)
         {
-            Caption(panel,"Key",22,247,150);
+            Caption(panel,"Key",16,targetY+2,86);
             var keys=Enum.GetValues(typeof(Keys)).Cast<Keys>().Where(k=>(int)k>=8 && (int)k<=254)
                 .Distinct().OrderBy(k=>k.ToString()).ToArray();
-            var key=ListBoxAt(panel,22,277,250,keys.Select(k=>k.ToString()));
+            var key=ListBoxAt(panel,104,targetY,164,keys.Select(k=>k.ToString()));
             key.AccessibleName="Keyboard key";
             key.SelectedItem=m.Key.ToString();
             key.SelectedIndexChanged+=(s,e)=>{ m.Key=keys[key.SelectedIndex]; Mark(); };
         }
         else
         {
-            Check(panel,"Follow cursor",22,246,236,m.Follow,v=>{ m.Follow=v; RefreshEditor(true); });
-            if(!m.Follow)
-                Btn(panel,"Pick start    "+m.X+", "+m.Y,22,289,250,()=>Pick(m,false),false,"\uE81D");
-            if(m.Kind==ActionType.Drag)
-                Btn(panel,"Pick end    "+m.EndX+", "+m.EndY,22,332,250,()=>Pick(m,true),false,"\uE81D");
+            Check(panel,"Follow cursor",104,targetY,164,m.Follow,v=>{ m.Follow=v; RefreshEditor(true); });
+            if(!m.Follow) PointField(m,false,targetY+39);
+            if(m.Kind==ActionType.Drag) PointField(m,true,targetY+78);
         }
-        Rule(panel,22,390,250);
-        Btn(panel,"Delete action",22,410,250,DeleteAction,false,"\uE74D").Destructive=true;
+        Rule(panel,16,333,252);
+        var remove=Btn(panel,"Delete action",16,348,126,DeleteAction,false,"\uE74D");
+        remove.Subtle=true;
+        remove.Destructive=true;
+    }
+
+    void PointField(Marker marker,bool end,int y)
+    {
+        Caption(panel,end ? "End" : marker.Kind==ActionType.Drag ? "Start" : "Position",16,y+2,86);
+        var p=end ? new Point(marker.EndX,marker.EndY) : new Point(marker.X,marker.Y);
+        var pick=Btn(panel,p.X+", "+p.Y,104,y,164,()=>Pick(marker,end),false,"\uE81D");
+        pick.Font=Theme.Mono;
+        pick.AccessibleName=end ? "Pick end" : "Pick position";
     }
     ContextMenuStrip MenuFor()
     {
@@ -511,6 +525,7 @@ partial class Editor : Form
     {
         Data=data;
         currentName=name;
+        footer.Text="Ready";
         profiles.Text=name;
         binding=true;
         snap.SelectedIndex=Array.IndexOf(steps,data.Snap);

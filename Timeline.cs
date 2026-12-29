@@ -7,7 +7,7 @@ using System.Windows.Forms;
 
 class Timeline : Control
 {
-    public const int LeftPad=172, TopPad=40, HeightPerRow=78;
+    public const int LeftPad=172, TopPad=34, HeightPerRow=64;
     public int ScaleX=120;
     public Editor Host;
     readonly Rail horizontal=new Rail(true);
@@ -96,15 +96,17 @@ class Timeline : Control
         if(Pixels(minor)<9 || minor>gap) minor=gap/5;
         int firstTick=(int)(horizontal.Value*1000.0/ScaleX/minor);
         Theme.Fill(g,Theme.Panel,0,0,Width,TopPad);
-        Theme.Label(g,"Cycles",Theme.Bold,Theme.Text,16,8,90);
-        Theme.Label(g,Host.Data.Rows.Count.ToString(),Theme.Mono,Theme.Quiet,LeftPad-39,8,36,true);
+        Theme.Label(g,"Cycle",Theme.Small,Theme.Muted,16,5,90);
+        Theme.Label(g,Host.Data.Rows.Count.ToString(),Theme.Mono,Theme.Quiet,LeftPad-39,5,36,true);
         g.SetClip(new Rectangle(LeftPad-1,0,Math.Max(1,Width-LeftPad),Height));
         for(int i=first;i<=last;i++)
         {
             int x=X(i*gap);
-            Theme.Label(g,(i*gap/1000.0).ToString("0.##")+"s",Theme.Small,Theme.Muted,x+3,4,65);
-            Theme.Fill(g,Theme.Quiet,x,28,1,10);
+            Theme.Label(g,(i*gap/1000.0).ToString("0.##")+"s",Theme.Mono,Theme.Muted,x+4,1,65);
+            Theme.Fill(g,Theme.Quiet,x,24,1,10);
         }
+        for(int tick=firstTick;X(tick*minor)<Width;tick++)
+            Theme.Fill(g,Theme.Line,X(tick*minor),TopPad-5,1,5);
         g.ResetClip();
         var state=g.Save();
         g.SetClip(new Rectangle(0,TopPad,Width,Math.Max(1,Height-TopPad)));
@@ -115,51 +117,52 @@ class Timeline : Control
             if(y>=Height) break;
             bool selected=row==Host.Row;
             var ink=row.Enabled ? Theme.Text : Theme.Quiet;
-            Theme.Fill(g,selected ? Theme.Active : hoverRow==i ? Theme.Hover : Theme.Panel,0,y,LeftPad-1,HeightPerRow-2);
-            if(selected) Theme.Fill(g,Theme.Mint,0,y,3,HeightPerRow-2);
-            for(int j=0;j<6;j++) Theme.Fill(g,Theme.Quiet,14+(j%2)*5,y+33+j/2*5,2,2);
-            Theme.Label(g,row.Name,Theme.Bold,ink,33,y+15,105);
-            Theme.Label(g,row.Enabled ? Theme.Seconds(row.Length)+"    ×"+row.Repeat : "Disabled",Theme.Small,Theme.Muted,33,y+40,129);
-            Theme.Label(g,"\uE712",Theme.Icon,Theme.Muted,140,y+16,24);
+            Theme.Fill(g,selected ? Theme.Active : hoverRow==i ? Theme.Hover : Theme.Panel,0,y,LeftPad-1,HeightPerRow-1);
+            if(selected) Theme.Fill(g,Theme.Mint,0,y,2,HeightPerRow-1);
+            for(int j=0;j<6;j++) Theme.Fill(g,Theme.Quiet,14+(j%2)*5,y+26+j/2*5,2,2);
+            Theme.Label(g,row.Name,Theme.Bold,ink,33,y+8,105);
+            Theme.Label(g,row.Enabled ? Theme.Seconds(row.Length)+"    ×"+row.Repeat : "Disabled",Theme.Small,Theme.Quiet,33,y+30,129);
+            Theme.Label(g,"\uE712",Theme.Icon,Theme.Muted,140,y+9,24);
             var clip=g.Save();
-            g.IntersectClip(new Rectangle(LeftPad-1,y,Math.Max(1,Width-LeftPad),HeightPerRow-2));
-            Theme.Fill(g,row.Enabled ? Theme.Field : Theme.Bg,LeftPad,y,end-LeftPad,HeightPerRow-2);
+            g.IntersectClip(new Rectangle(LeftPad-1,y,Math.Max(1,Width-LeftPad),HeightPerRow-1));
+            Theme.Fill(g,row.Enabled ? Theme.Field : Theme.Bg,LeftPad,y,end-LeftPad,HeightPerRow-1);
             for(int tick=firstTick;X(tick*minor)<=Math.Min(Width,end);tick++)
             {
                 int x=X(tick*minor);
-                Theme.Fill(g,Color.FromArgb(42,Theme.Quiet),x,y,1,7);
+                Theme.Fill(g,Color.FromArgb(20,Theme.Quiet),x,y,1,HeightPerRow-1);
             }
             for(int tick=first;tick<=last && X(tick*gap)<=end;tick++)
-                Theme.Fill(g,Theme.Line,X(tick*gap),y,1,HeightPerRow-2);
-            Theme.Fill(g,selected ? Theme.Teal : Theme.Line,end-2,y,3,HeightPerRow-2);
-            Theme.Round(g,Theme.Quiet,Theme.Quiet,end-4,y+29,6,21,3);
+                Theme.Fill(g,Theme.Line,X(tick*gap),y,1,HeightPerRow-1);
+            Theme.Fill(g,selected ? Theme.Teal : Theme.Line,end-1,y,1,HeightPerRow-1);
+            Theme.Fill(g,Theme.Quiet,end-2,y+22,3,18);
             foreach(var m in row.Events)
             {
                 int x=X(m.Time), width=Pixels(m.Length);
                 if(x+width<LeftPad-10 || x>Width+10) continue;
                 Color color=row.Enabled ? Host.ColorOf(m) : Theme.Quiet;
                 bool active=m==Host.Selected || m==hover;
-                if(width>5)
+                if(width>5 && m.Kind!=ActionType.Double)
                 {
                     int left=Math.Max(LeftPad,x);
-                    Theme.Round(g,Color.FromArgb(50,color),Color.FromArgb(100,color),left,y+18,
-                        Math.Min(Width,x+width)-left,45,5);
+                    Theme.Box(g,Color.FromArgb(30,color),Color.FromArgb(115,color),left,y+14,
+                        Math.Min(Width,x+width)-left,35);
                     if(width>34) Theme.Label(g,m.Kind==ActionType.Keyboard ? m.Key.ToString() : Theme.Names[(int)m.Kind],
-                        Theme.Small,color,x+8,y+28,width-10);
+                        Theme.Small,color,x+8,y+19,width-10);
                 }
-                if(active) Theme.Fill(g,Color.FromArgb(40,color),x-7,y,15,HeightPerRow-2);
-                Theme.Fill(g,color,x-1,y+11,3,58);
-                Theme.Round(g,color,active ? Theme.Text : color,x-5,y+7,11,11,4);
-                Theme.Fill(g,color,x-3,y+67,7,3);
+                if(active) Theme.Fill(g,Color.FromArgb(32,color),x-5,y,11,HeightPerRow-1);
+                Theme.Fill(g,color,x-1,y+7,2,49);
+                Theme.Box(g,color,active ? Theme.Text : color,x-4,y+5,8,6);
+                if(m.Kind==ActionType.Double) Theme.Fill(g,color,x+3,y+14,1,42);
+                Theme.Fill(g,color,x-3,y+55,6,1);
             }
             if(row.Events.Count==0 && end-LeftPad>220)
-                Theme.Label(g,"Double-click to add an action",Theme.Regular,Theme.Quiet,LeftPad+10,y+28,Math.Min(end,Width)-LeftPad-20,true);
+                Theme.Label(g,"Double-click to insert",Theme.Small,Theme.Quiet,LeftPad+10,y+19,Math.Min(end,Width)-LeftPad-20,true);
             if(Host.Runner!=null && row==Host.Runner.Row)
-                Theme.Fill(g,Theme.Text,X(Host.Runner.Position),y,2,HeightPerRow-2);
+                Theme.Fill(g,Theme.Text,X(Host.Runner.Position),y,2,HeightPerRow-1);
             g.Restore(clip);
         }
         int addY=TopPad+Host.Data.Rows.Count*HeightPerRow-vertical.Value;
-        Theme.Label(g,"+   Add cycle",Theme.Bold,hoverRow==Host.Data.Rows.Count ? Theme.Mint : Theme.Muted,16,addY+10,134);
+        Theme.Label(g,"+   Add cycle",Theme.Regular,hoverRow==Host.Data.Rows.Count ? Theme.Mint : Theme.Muted,16,addY+10,134);
         if(addY<Height)
         {
             int lineY=addY+21;
@@ -174,8 +177,8 @@ class Timeline : Control
             if(x<LeftPad || x>Width || stamp>Host.Data.Rows[hoverRow].Length) return;
             int pos=Math.Max(LeftPad,Math.Min(Width-96,x-40));
             Theme.Fill(g,Color.FromArgb(155,Theme.Mint),x,TopPad,1,Math.Min(Height,addY)-TopPad);
-            Theme.Round(g,Theme.Mint,Theme.Mint,pos,6,80,26);
-            Theme.Label(g,Theme.Seconds(stamp),Theme.Bold,Theme.Field,pos,7,80,true);
+            Theme.Box(g,Theme.Active,Theme.Teal,pos,3,80,26);
+            Theme.Label(g,Theme.Seconds(stamp),Theme.Mono,Theme.Mint,pos,4,80,true);
         }
     }
 
