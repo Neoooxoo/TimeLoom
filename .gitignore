@@ -1,0 +1,5 @@
+*.exe
+*.loop
+*.tmp
+.vs/
+
