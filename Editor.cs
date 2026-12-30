@@ -29,7 +29,7 @@ partial class Editor : Form
     readonly ToolTip tips=new ToolTip();
     readonly Dictionary<Point,Color> colors=new Dictionary<Point,Color>();
     readonly Overlay preview=new Overlay();
-    readonly string folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"TimeLoop");
+    readonly string folder=Path.Combine(Path.GetDirectoryName(typeof(Editor).Assembly.Location),"TimeLoop Data");
     readonly XmlSerializer serializer=new XmlSerializer(typeof(Profile));
     const int MaxInterval=60000;
     readonly int[] steps={1,5,10,20,25,50,75,100,125,150,200,250,500,1000};
@@ -230,10 +230,15 @@ partial class Editor : Form
         PinRight(transport,forever,15);
         Controls.AddRange(new Control[]{canvas,panel,transport,bottom,top});
         Shown+=(s,e)=>{
-            Directory.CreateDirectory(folder);
-            LoadShortcuts();
             RefreshEditor(false);
             footer.Text="Ready";
+            try { ImportLocalSettings(); }
+            catch (Exception ex)
+            {
+                if(!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+                footer.Text="Could not copy settings from the previous version. "+ex.Message;
+            }
+            LoadShortcuts();
         };
         FormClosing+=(s,e)=>{
             if(running) Stop();
@@ -573,10 +578,20 @@ partial class Editor : Form
 
     void OpenMenu()
     {
+        string[] paths;
+        try
+        {
+            paths=Directory.Exists(folder) ? Directory.GetFiles(folder,"*.loop") : new string[0];
+        }
+        catch (Exception ex)
+        {
+            if(!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+            MessageBox.Show(this,ex.Message,"Open profile");
+            return;
+        }
         var menu=MenuFor();
-        var paths=Directory.GetFiles(folder,"*.loop").OrderBy(p=>p).ToArray();
         if(paths.Length==0) menu.Items.Add("No saved profiles").Enabled=false;
-        foreach(var path in paths)
+        foreach(var path in paths.OrderBy(p=>p))
         {
             string name=Path.GetFileNameWithoutExtension(path);
             menu.Items.Add(name.Replace("&","&&"),null,(s,e)=>OpenProfile(path));
@@ -648,14 +663,9 @@ partial class Editor : Form
             string path=ProfilePath();
             if (File.Exists(path) && MessageBox.Show(this,"Replace saved profile “"+profiles.Text+"”?","TimeLoop",
                 MessageBoxButtons.YesNo)!=DialogResult.Yes) return;
-            string temp=path+"."+Guid.NewGuid()+".tmp";
-            try
-            {
-                using (var file=File.Create(temp)) serializer.Serialize(file,Data);
-                if (File.Exists(path)) File.Replace(temp,path,null);
-                else File.Move(temp,path);
-            }
-            finally { if(File.Exists(temp)) File.Delete(temp); }
+            WritePortableFile(path,temp=>{
+                using(var file=File.Create(temp)) serializer.Serialize(file,Data);
+            });
             dirty=false;
             currentName=Path.GetFileNameWithoutExtension(path);
             profiles.Text=currentName;
@@ -663,6 +673,55 @@ partial class Editor : Form
             footer.Text="Saved "+currentName;
         }
         catch (Exception ex) { MessageBox.Show(this,ex.Message,"Save profile"); }
+    }
+
+    void ImportLocalSettings()
+    {
+        if(Directory.Exists(folder)) return;
+        var local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if(string.IsNullOrEmpty(local)) return;
+        var previous=Path.Combine(local,"TimeLoop");
+        if(!Directory.Exists(previous)) return;
+        var profiles=Directory.GetFiles(previous,"*.loop");
+        var shortcuts=Path.Combine(previous,"shortcuts.txt");
+        var files=File.Exists(shortcuts) ? profiles.Concat(new[]{shortcuts}).ToArray() : profiles;
+        if(files.Length==0) return;
+
+        string staging=folder+"."+Guid.NewGuid().ToString("N")+".tmp";
+        Directory.CreateDirectory(staging);
+        try
+        {
+            foreach(var file in files) File.Copy(file,Path.Combine(staging,Path.GetFileName(file)));
+            try { Directory.Move(staging,folder); }
+            catch(IOException) { if(!Directory.Exists(folder)) throw; }
+        }
+        finally
+        {
+            if(Directory.Exists(staging))
+            {
+                foreach(var file in Directory.GetFiles(staging)) File.Delete(file);
+                Directory.Delete(staging);
+            }
+        }
+    }
+
+    [System.Runtime.InteropServices.DllImport("kernel32.dll",CharSet=System.Runtime.InteropServices.CharSet.Unicode,SetLastError=true)]
+    [return: System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.Bool)]
+    static extern bool MoveFileEx(string existingPath,string newPath,uint flags);
+
+    void WritePortableFile(string path,Action<string> write)
+    {
+        Directory.CreateDirectory(folder);
+        string temp=path+"."+Guid.NewGuid().ToString("N")+".tmp";
+        try
+        {
+            write(temp);
+            const uint replaceExisting=1;
+            const uint writeThrough=8;
+            if(!MoveFileEx(temp,path,replaceExisting|writeThrough))
+                throw new System.ComponentModel.Win32Exception(System.Runtime.InteropServices.Marshal.GetLastWin32Error());
+        }
+        finally { if(File.Exists(temp)) File.Delete(temp); }
     }
     protected override bool ProcessCmdKey(ref Message msg, Keys key)
     {

@@ -69,13 +69,21 @@ partial class Editor
     void LoadShortcuts()
     {
         string path=Path.Combine(folder,"shortcuts.txt");
-        if (File.Exists(path))
+        try
         {
-            var values=File.ReadAllLines(path);
-            Keys a,b;
-            if (values.Length==2 && Enum.TryParse(values[0],out a) && Enum.TryParse(values[1],out b)
-                && a>=Keys.F1 && a<=Keys.F11 && b>=Keys.F1 && b<=Keys.F12 && a!=b)
-            { toggle=a; emergency=b; }
+            if (File.Exists(path))
+            {
+                var values=File.ReadAllLines(path);
+                Keys a,b;
+                if (values.Length==2 && Enum.TryParse(values[0],out a) && Enum.TryParse(values[1],out b)
+                    && a>=Keys.F1 && a<=Keys.F11 && b>=Keys.F1 && b<=Keys.F12 && a!=b)
+                { toggle=a; emergency=b; }
+            }
+        }
+        catch (Exception ex)
+        {
+            if(!(ex is IOException || ex is UnauthorizedAccessException)) throw;
+            footer.Text="Could not read the shortcut settings. "+ex.Message;
         }
         if(!Register(toggle))
         {
@@ -110,16 +118,30 @@ partial class Editor
                 var key=(Keys)Enum.Parse(typeof(Keys),a.Text);
                 var stop=(Keys)Enum.Parse(typeof(Keys),b.Text);
                 if (key==stop) { MessageBox.Show(d,"Pick two different keys."); return; }
+                var previous=toggle;
                 if (!Register(key))
                 {
-                    Register(toggle);
+                    Register(previous);
                     UpdateStart();
                     MessageBox.Show(d,"This shortcut is already taken. Pick another.");
                     return;
                 }
+                try
+                {
+                    WritePortableFile(Path.Combine(folder,"shortcuts.txt"),
+                        temp=>File.WriteAllLines(temp,new[]{key.ToString(),stop.ToString()}));
+                }
+                catch (Exception ex)
+                {
+                    if(!(ex is IOException || ex is UnauthorizedAccessException ||
+                        ex is System.ComponentModel.Win32Exception)) throw;
+                    Register(previous);
+                    UpdateStart();
+                    MessageBox.Show(d,ex.Message,"Save shortcuts");
+                    return;
+                }
                 emergency=stop;
                 UpdateStart();
-                File.WriteAllLines(Path.Combine(folder,"shortcuts.txt"),new[]{toggle.ToString(),emergency.ToString()});
                 d.Close();
             },true);
             d.ShowDialog(this);

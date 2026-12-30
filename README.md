@@ -2,6 +2,8 @@
 
 A portable Windows x64 mouse and keyboard timeline editor. Run `build.cmd` with the .NET Framework 4.8 Windows compiler installed, then open `TimeLoop.exe`.
 
+Run the EXE from any folder or USB drive. To take your profiles and shortcuts with you, copy the `TimeLoop Data` folder next to the EXE. The destination must be writable to save changes. Recorded positions are screen coordinates, so check them if you move to a different display setup.
+
 ## First loop
 
 1. Double-click an empty spot on a timeline. When the editor hides, click a screen position to capture it. Escape cancels the picker.
@@ -16,4 +18,4 @@ For one repeating click, place it at 0 ms and set the cycle length to the desire
 
 ## Profiles
 
-Type a name in the profile box and click **Save** or press Ctrl+S. Click the arrow beside the profile name to open a saved profile. Profiles and shortcut settings stay in `%LOCALAPPDATA%\TimeLoop`.
+Type a name in the profile box and click **Save** or press Ctrl+S. Click the arrow beside the profile name to open a saved profile. The app copies settings from the previous version's `%LOCALAPPDATA%\TimeLoop` folder when no portable data folder exists.
