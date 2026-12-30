@@ -129,7 +129,8 @@ partial class Editor : Form
         AutoScaleMode=AutoScaleMode.None;
         MinimumSize=new Size(992,640);
         ClientSize=new Size(1180,704);
-        Icon=Icon.ExtractAssociatedIcon(Application.ExecutablePath);
+        using(var iconData=typeof(Editor).Assembly.GetManifestResourceStream("TimeLoop.ico"))
+            Icon=new Icon(iconData);
         Data.Rows.Add(new Cycle());
         Row=Data.Rows[0];
         var top=new Panel { Dock=DockStyle.Top, Width=ClientSize.Width, Height=54, BackColor=Theme.Panel };
