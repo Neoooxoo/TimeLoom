@@ -42,19 +42,45 @@ static class Theme
             TextFormatFlags.SingleLine | TextFormatFlags.NoPrefix | TextFormatFlags.PreserveGraphicsClipping |
             (center ? TextFormatFlags.HorizontalCenter : 0));
     }
-    public static void Logo(Graphics g,float x,float y,float scale)
+    public static void Logo(Graphics g,float x,float y,float size,bool compact=false)
     {
         var state=g.Save();
-        g.TranslateTransform(x,y);
-        g.ScaleTransform(scale,scale);
+        g.TranslateTransform(x+size/2,y+size/2);
+        g.ScaleTransform(size/256f,size/256f);
+        g.RotateTransform(-8);
+        g.TranslateTransform(-128,-128);
         g.SmoothingMode=SmoothingMode.AntiAlias;
-        using(var p=new Pen(Mint,3.8f))
+        float width=compact ? 33 : 29;
+        using(var under=new GraphicsPath())
+        using(var over=new GraphicsPath())
+        using(var rear=new LinearGradientBrush(new Point(8,0),new Point(248,0),Color.Black,Color.White))
+        using(var front=new LinearGradientBrush(new Point(8,0),new Point(248,0),Color.Black,Color.White))
         {
-            p.StartCap=p.EndCap=LineCap.Round;
-            g.DrawBezier(p,17,14,9,0,2,6,2,14);
-            g.DrawBezier(p,2,14,2,23,10,27,17,14);
-            g.DrawBezier(p,17,14,25,0,32,6,32,14);
-            g.DrawBezier(p,32,14,32,22,25,26,20,19);
+            // Both halves meet at vertical tangents at the outside of each loop.
+            under.AddBezier(33,128,33,99,49,80,73,80);
+            under.AddBezier(73,80,111,80,145,176,183,176);
+            under.AddBezier(183,176,207,176,223,157,223,128);
+            over.AddBezier(33,128,33,157,49,176,73,176);
+            over.AddBezier(73,176,111,176,145,80,183,80);
+            over.AddBezier(183,80,207,80,223,99,223,128);
+
+            var left=Hex("58DBB4");
+            var right=Hex("53D8CF");
+            rear.InterpolationColors=new ColorBlend {
+                Positions=new[]{0f,.12f,.29f,.49f,.65f,.87f,1f},
+                Colors=new[]{left,left,Hex("39B792"),Hex("125054"),Hex("258B99"),right,right}
+            };
+            front.InterpolationColors=new ColorBlend {
+                Positions=new[]{0f,.12f,.32f,.57f,.75f,.88f,1f},
+                Colors=new[]{left,left,Hex("85F5B1"),Hex("B7FFCF"),Hex("87F4D6"),right,right}
+            };
+            using(var backPen=new Pen(rear,width))
+            using(var topPen=new Pen(front,width))
+            {
+                g.DrawPath(backPen,under);
+                topPen.StartCap=topPen.EndCap=LineCap.Round;
+                g.DrawPath(topPen,over);
+            }
         }
         g.Restore(state);
     }

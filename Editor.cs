@@ -134,7 +134,7 @@ partial class Editor : Form
         Row=Data.Rows[0];
         var top=new Panel { Dock=DockStyle.Top, Width=ClientSize.Width, Height=54, BackColor=Theme.Panel };
         top.Paint+=(s,e)=>{
-            Theme.Logo(e.Graphics,15,16,.76f);
+            Theme.Logo(e.Graphics,10,10,34);
             Theme.Fill(e.Graphics,Theme.Line,0,top.Height-1,top.Width,1);
         };
         var logo=Caption(top,"TimeLoop",49,9,104,true);
