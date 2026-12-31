@@ -138,7 +138,7 @@ partial class Editor : Form
             Theme.Logo(e.Graphics,10,10,34);
             Theme.Fill(e.Graphics,Theme.Line,0,top.Height-1,top.Width,1);
         };
-        var logo=Caption(top,"TimeLoop",49,9,104,true);
+        var logo=Caption(top,"TimeLoom",49,9,104,true);
         logo.Font=Theme.Title;
         logo.Height=36;
         Rule(top,147,14,1,26);
@@ -168,7 +168,7 @@ partial class Editor : Form
         var help=Btn(bottom,"?",0,2,28,ShowGuide);
         help.Height=24;
         help.Font=Theme.Bold;
-        help.AccessibleName="TimeLoop help";
+        help.AccessibleName="TimeLoom help";
         tips.SetToolTip(help,"Take a tour of the editor");
         PinRight(bottom,help,9);
         panel=new Panel { Dock=DockStyle.Right, Width=284, BackColor=Theme.Panel, AutoScroll=true };
@@ -272,7 +272,7 @@ partial class Editor : Form
     {
         dirty=true;
         footer.Text="Unsaved changes";
-        Text="TimeLoop  •  "+currentName+" *";
+        Text="TimeLoom  •  "+currentName+" *";
         Sync();
     }
     public void Choose(Cycle row,Marker m)
@@ -284,7 +284,7 @@ partial class Editor : Form
     public void RefreshEditor(bool edited)
     {
         if(edited) Mark();
-        else { Text="TimeLoop  •  "+currentName+(dirty ? " *" : ""); Sync(); }
+        else { Text="TimeLoom  •  "+currentName+(dirty ? " *" : ""); Sync(); }
         timeline.Fit();
         panel.SuspendLayout();
         panel.AutoScrollPosition=Point.Empty;
@@ -439,7 +439,7 @@ partial class Editor : Form
     }
     void DeleteRow()
     {
-        if (Row.Events.Count > 0 && MessageBox.Show(this,"Delete this cycle and its actions?","TimeLoop",
+        if (Row.Events.Count > 0 && MessageBox.Show(this,"Delete this cycle and its actions?","TimeLoom",
             MessageBoxButtons.YesNo) != DialogResult.Yes) return;
         Data.Rows.Remove(Row);
         if (Data.Rows.Count == 0) Data.Rows.Add(new Cycle());
@@ -600,7 +600,7 @@ partial class Editor : Form
     }
     bool Discard()
     {
-        return !dirty || MessageBox.Show(this,"Discard unsaved changes to "+currentName+"?","TimeLoop",
+        return !dirty || MessageBox.Show(this,"Discard unsaved changes to "+currentName+"?","TimeLoom",
             MessageBoxButtons.YesNo, MessageBoxIcon.Question,MessageBoxDefaultButton.Button2)==DialogResult.Yes;
     }
     void NewProfile()
@@ -661,7 +661,7 @@ partial class Editor : Form
         {
             CommitNumbers(this);
             string path=ProfilePath();
-            if (File.Exists(path) && MessageBox.Show(this,"Replace saved profile “"+profiles.Text+"”?","TimeLoop",
+            if (File.Exists(path) && MessageBox.Show(this,"Replace saved profile “"+profiles.Text+"”?","TimeLoom",
                 MessageBoxButtons.YesNo)!=DialogResult.Yes) return;
             WritePortableFile(path,temp=>{
                 using(var file=File.Create(temp)) serializer.Serialize(file,Data);

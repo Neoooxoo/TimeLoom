@@ -1,6 +1,6 @@
-# TimeLoop
+# TimeLoom
 
-A portable Windows x64 mouse and keyboard timeline editor. Run `build.cmd` with the .NET Framework 4.8 Windows compiler installed, then open `TimeLoop.exe`.
+A portable Windows x64 mouse and keyboard timeline editor. Run `build.cmd` with the .NET Framework 4.8 Windows compiler installed, then open `TimeLoom.exe`.
 
 Run the EXE from any folder or USB drive. To take your profiles and shortcuts with you, copy the `TimeLoop Data` folder next to the EXE. The destination must be writable to save changes. Recorded positions are screen coordinates, so check them if you move to a different display setup.
 

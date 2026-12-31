@@ -6,6 +6,9 @@ using System.Linq;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
+[assembly: System.Reflection.AssemblyTitle("TimeLoom")]
+[assembly: System.Reflection.AssemblyProduct("TimeLoom")]
+
 partial class Editor
 {
     readonly Timer clock = new Timer { Interval=10 };
@@ -174,7 +177,7 @@ partial class Editor
                 throw new InvalidOperationException("Change the shortcuts or remove their keyboard actions first.");
             Runner=new Player(Data);
         }
-        catch (Exception ex) { MessageBox.Show(this,ex.Message,"TimeLoop"); return; }
+        catch (Exception ex) { MessageBox.Show(this,ex.Message,"TimeLoom"); return; }
         maximized=WindowState==FormWindowState.Maximized;
         running=counting=true;
         preview.Hide();
@@ -263,7 +266,7 @@ partial class Editor
     }
     void AskToContinue(IntPtr destination,uint destinationId,string name)
     {
-        question=new Form { Text="TimeLoop paused", TopMost=true, ClientSize=new Size(400,136),
+        question=new Form { Text="TimeLoom paused", TopMost=true, ClientSize=new Size(400,136),
             StartPosition=FormStartPosition.CenterScreen, FormBorderStyle=FormBorderStyle.FixedDialog,
             MinimizeBox=false, MaximizeBox=false, BackColor=Theme.Bg, ForeColor=Theme.Text, Font=Theme.Regular };
         Caption(question,"Continue playback in "+name+"?",19,18,366,true);

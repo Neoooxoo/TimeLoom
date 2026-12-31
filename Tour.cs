@@ -27,7 +27,7 @@ partial class Editor
         public EditorTour(Editor editor)
         {
             this.editor=editor;
-            Text="TimeLoop tour";
+            Text="TimeLoom tour";
             Font=Theme.Regular;
             StartPosition=FormStartPosition.Manual;
             FormBorderStyle=FormBorderStyle.None;
