@@ -135,12 +135,11 @@ partial class Editor : Form
         Row=Data.Rows[0];
         var top=new Panel { Dock=DockStyle.Top, Width=ClientSize.Width, Height=54, BackColor=Theme.Panel };
         top.Paint+=(s,e)=>{
-            Theme.Logo(e.Graphics,10,10,34);
             Theme.Fill(e.Graphics,Theme.Line,0,top.Height-1,top.Width,1);
         };
-        var logo=Caption(top,"TimeLoom",49,9,104,true);
-        logo.Font=Theme.Title;
-        logo.Height=36;
+        var appName=Caption(top,"TimeLoom",12,5,131,true);
+        appName.Font=Theme.AppName;
+        appName.Height=44;
         Rule(top,147,14,1,26);
         profiles=Entry(top,165,12,193,"Untitled","Profile name");
         profiles.Width-=30;
